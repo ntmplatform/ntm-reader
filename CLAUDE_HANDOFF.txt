@@ -1,0 +1,393 @@
+ТЕКУЩО СЪСТОЯНИЕ — NTM Reader 1.2 (бивш Lyra/KRASIMIRA; визуален редизайн), обновено 2026-12-07 22:47
+====================================================================
+- APK: NTM-Reader-1.2.apk (bg.krasimira.reader, versionCode 3, versionName 1.2, label
+  "NTM Reader", minSdk 26, arm64-v8a + x86_64), sha256
+  fd515feaaba76f292346c16ab538a331d1391cb00873db9d9c1167762f1e4088 (каталози: добавяне/премахване).
+  Lyra-1.1.apk остава в корена като предишна версия.
+- Последни резултати: lint OK; JVM 33/33; instrumented OK (13 tests),
+  emulator-5554, piper+edge (instrumentation-1.2.log, gradle-check.log).
+- Снимки: design/screenshots/ (welcome, library light/dark, мини плейър, плейър
+  idle/playing, sheet скорост, readalong light/dark, voice light/dark, catalog
+  light/dark, settings light/dark, отнета папка, иконата в лаунчера).
+- Подробности за 1.2 — раздел „1.2 РЕДИЗАЙН“ най-долу.
+
+ТЕКУЩО СЪСТОЯНИЕ — Lyra 1.1 (бивш KRASIMIRA) (обновено 2026-12-07 21:10)
+====================================================================
+Готово: PROMPT_KRASIMIRA.md (1.0) + PROMPT_KRASIMIRA_ADD_1.md (1.1).
+- APK: Lyra-1.1.apk (versionCode 2, versionName 1.1, label "Lyra",
+  minSdk 26, arm64-v8a + x86_64), sha256
+  b2167e7d76735defc711ff7b97bd5eef38aa88cc14aa1d1eebc69ada6ca9c660 (име Lyra).
+  Това е точно тестваният debug APK, инсталиран на emulator-5554.
+- Последни резултати: lint OK; JVM 31/31 (gradle-check.log,
+  app/build/test-results/testDebugUnitTest/); instrumented OK (11 tests)
+  с piper+edge — сега OK (12 tests) (instrumentation-1.1.log).
+- Ръчно на емулатора (uiautomator, .scratch/watch/ui.sh): Отвори с →
+  „Добавено: …“ → „Слушай сега“ чете с Глас БГ; следена папка
+  Download/Knigi: банер, .crdownload игнориран, Добави/Пропусни, липсваща
+  папка → съобщение; книга стига края → FINISHED/„Изслушани“.
+- НЕПРОВЕРЕНО на живо: Azure/Google Chirp/ElevenLabs (няма ключове);
+  ACTION_SEND с EXTRA_STREAM от реално приложение (am start не дава grant за
+  extras; покрито с ActivityScenario в ShareImportTest, file://);
+  FolderScanWorker след 6 ч и неговото известие; реален Facebook/Chrome;
+  жив каталог chitanka.info и „Свали от Читанка“ от споделен линк.
+- Ограничение: Android 11+ не позволява избор на корена на Download за
+  следене (системно). Обяснено в Настройки и README; работи подпапка.
+- Поправени дефекти от 1.0: Глас БГ не работеше на Android (regex (?U) и
+  en_bg.tsv.gz), краят на книгата не ставаше FINISHED (вижте дневника по-долу).
+
+KRASIMIRA 1.0 — състояние и указания за Клод
+
+Папка: /Users/nikolay.boychev/Desktop/TEXT TO AUDIO/KRASIMIRA
+Пълно задание: ../PROMPT_KRASIMIRA.md, включително раздела за „Читанка“.
+Референция: ../KRASIMIRA_PORT_KIT/SPEC_bgmtts_android.md и референтните
+Python източници, ONNX модели, SHA256SUMS и golden fixtures.
+Продължавай в този проект. Оригиналните книги и Mac приложението са извън обхвата.
+
+СРЕДА И КОМАНДИ
+
+    ./build-local.sh lint testDebugUnitTest assembleDebug assembleDebugAndroidTest
+
+Скриптът избира Homebrew JDK 17. Gradle Wrapper 9.6.1, AGP 9.5.3,
+compile SDK 37.2, target SDK 37, min SDK 26, arm64-v8a и x86_64.
+Android SDK и adb са в $HOME/Library/Android/sdk. Пакетът е bg.krasimira.reader.
+За Android тестовете избери само потвърденото устройство:
+
+    adb="$HOME/Library/Android/sdk/platform-tools/adb"
+    "$adb" devices -l
+    "$adb" -s emulator-5554 install -r -g app/build/outputs/apk/debug/app-debug.apk
+    "$adb" -s emulator-5554 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+    "$adb" -s emulator-5554 shell am instrument -w -r -e piper true -e edge true bg.krasimira.reader.test/androidx.test.runner.AndroidJUnitRunner
+
+Ако емулаторът не работи, AVD е в проекта:
+
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+    export ANDROID_AVD_HOME="$PWD/.scratch/avd"
+    "$ANDROID_HOME/emulator/emulator" -avd KRASIMIRA -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect
+
+КАКВО Е ПОТВЪРДЕНО
+
+- Последният билд мина lint, testDebugUnitTest, assembleDebug и
+  assembleDebugAndroidTest. Има 22 JVM теста без грешки. Отчети:
+  app/build/test-results/testDebugUnitTest/ и gradle-check.log.
+- Референтните тестове на „Глас БГ“ покриват нормализация, модела
+  за ударения, изречения, IPA, токени, кадри, продължителности, точен
+  брой аудио семпли, RMS и пик. Източникът на случаен шум в референтния
+  decoder понякога променя подрязването на WSOLA примера с 160 семпъла
+  и в Python. Kotlin използва 1,05% вместо 1% праг за тишината.
+  Строгите референтни очаквания в тестовете са запазени.
+- На ARM64 емулатора минаха седем instrumented проверки преди последната
+  промяна на паузите на MP3. Покрити са Room, дедупликация, безопасно
+  изтриване, PDF текст, български OCR на CBZ, DJVU скрит текст и образ,
+  DRM-free MOBI/AZW3, отхвърляне на DRM, 10 секунди реален офлайн синтез
+  и позиции след превключване между две книги, Edge, Димитър и Coqui CV.
+  Повторното пускане на всички седем с MP3 декодиране и пауза е в
+  instrumentation-final.log. Потвърди резултата там.
+- OPDS parser/MockWebServer покриват корен, навигация, автор, пагинация,
+  OpenSearch, избор на формат, дедупликация, 429/Retry-After,
+  Cloudflare отговор и отхвърляне на HTML вместо EPUB. Автоматизираните
+  тестове не изпращат заявки към chitanka.info.
+- Формати: TXT, HTML, DOCX (XmlPullParser), EPUB (spine и nav/NCX с котви),
+  FB2/FB2.ZIP (XmlPullParser), TXT.ZIP, PDF, CBZ/CBR, DJVU, MOBI и AZW3.
+  KFX има съобщение за законно преобразуване. SFB е изключен съгласно
+  разрешената алтернатива. Android тестовете ползват фикстури.
+
+КОД И ОСОБЕНОСТИ
+
+- GlasBgFrontend.kt, GlasBgStress.kt, GlasBgModel.kt, GlasBgAudio.kt и
+  GlasBgFrames.kt са офлайн портът. Speech.kt има двигателите и кеша.
+  BookSpeechPlan.kt уеднаквява текста, речника, контекста и паузите за
+  текущо възпроизвеждане и сваляне за офлайн слушане.
+- EdgeProtocol.kt следва edge-tts 7.x, има проверен Sec-MS-GEC вектор
+  и успешно е използван на реален мрежов синтез от емулатора.
+- PiperSpeech.kt сваля само след потвърждение, проверява SHA-256 и
+  изпълнява Sherpa 1.12.23. Native библиотеката на Sherpa е с отделно
+  SONAME, защото споделянето на ONNX Runtime с Android JNI на „Глас БГ“
+  не е съвместимо. Втората версия на Sherpa премахва вградения eSpeak,
+  затова останахме на 1.12.23. native/prepare-sherpa-aar.py възпроизвежда
+  изолирания пакет. И двата гласа минаха на ARM64 емулатора.
+- DjVuLibre 3.5.30.1 и libmobi 0.12 са компилирани с NDK r28c за двете
+  ABI. Източниците, лицензите и скриптовете са в native/djvu и native/mobi.
+  Native библиотеките са в app/src/main/jniLibs. При повторен билд
+  инструмента NDK е в .scratch/djvu/android-ndk-r28c. Кодът за libmobi
+  е компилиран без поддръжка за криптирани книги.
+- PlaybackService.kt ползва ExoPlayer и MediaSession. Има таймер,
+  позиция, синтез на откъси и ограничава плейлиста назад. При смяна на
+  двигател/глас позицията се пресмята по началото на текущото изречение.
+  CompressedAudio.kt добавя пауза и когато двигателят връща MP3/OGG.
+- Opds.kt, CatalogWorker.kt и CatalogScreen.kt съдържат каталога.
+  Следващите страници се зареждат при скрол или чрез „Зареди още“.
+  Ръчната WebView проверка и прехвърлянето на бисквитки са реализирани.
+
+ОСТАВАЩА ПРОВЕРКА И ДОСТАВКА
+
+1. Azure, Google Chirp 3 HD и ElevenLabs са интегрирани. Нужни са
+   потребителски ключове за живи заявки. Когато ги няма, отбележи, че
+   платените услуги не са проверени на живо. Не използвай измислени ключове.
+2. Потвърди резултата на последния Android тестов набор. Провери също,
+   ако се изисква, живия каталог с една ръчно отворена страница и
+   съдържание, което имаш право да свалиш. Не включвай живия каталог
+   като зависимост на автоматичните тестове.
+3. Потвърди package/versionName/versionCode/minSdk и двете ABI в APK.
+   Копирай потвърдения debug APK като KRASIMIRA-1.0.apk в корена на проекта.
+4. README.md е на български. Обновявай него и този файл при промени
+   на форматите или резултатите. Посочи последните логове и оставащите
+   непроверени сценарии. Не създавай фалшиви успешни тестове.
+
+==========================================================================
+ДНЕВНИК 1.1 (PROMPT_KRASIMIRA_ADD_1.md) — обновява се след всеки тест
+==========================================================================
+
+[2026-12-07] Състояние 1.0 потвърдено:
+- instrumentation-final.log: OK (7 tests), 27 s, emulator-5554 (ARM64).
+- aapt2 badging: bg.krasimira.reader, versionCode 1, versionName 1.0,
+  label "KRASIMIRA 1.0", native-code arm64-v8a x86_64.
+- KRASIMIRA-1.0.apk = тестваният debug APK
+  (sha256 db82422b6ac9c3b101727196d577b7fa8c1cb5b28191cca19774d5586e9fb32e).
+
+[2026-12-07] Работа по 1.1 — В ХОД (още не е компилирано/тествано):
+- Нови файлове: Intake.kt (чиста логика: BookFiles формат по име+magic
+  bytes, safeName, Incoming.parse за SEND/SEND_MULTIPLE/VIEW/линк,
+  FolderWatch.scan с проверка на стабилност 3 s), IncomingFiles.kt
+  (Room SeenFile/таблица seen_files, миграция 1→2, IncomingFiles.import
+  с лимит maxImportMb=500, FolderWatcher над DocumentsContract,
+  FolderScanWorker на 6 ч), ImportActivity.kt (прозрачна, споделяне,
+  „Свали от Читанка“ за chitanka.info/book/<n>).
+- Library.kt: DB v2, APP_TITLE = "KRASIMIRA " + BuildConfig.VERSION_NAME,
+  нови настройки maxImportMb/watchTrees/watchSubfolders/watchNotify.
+- build.gradle.kts: versionCode 2, versionName 1.1, buildConfig = true.
+  app_name = "KRASIMIRA".
+- MainActivity: KrasimiraTheme, EXTRA_BOOK/EXTRA_PLAY, сканиране при ON_RESUME.
+- ОСТАВА: ReaderViewModel (openId, scanFolders, watch state, import/skip),
+  банер „Нови файлове в Изтегляния (N)“, Настройки „Следена папка“,
+  манифест (ImportActivity intent filters), JVM тестове IntakeTest,
+  build, instrumented, KRASIMIRA-1.1.apk, README.
+
+[2026-12-07] ТЕСТ 1.1 — JVM/lint/assemble: ./build-local.sh lint testDebugUnitTest
+  assembleDebug assembleDebugAndroidTest → BUILD SUCCESSFUL, lint без грешки.
+  31 JVM теста, 0 грешки (22 стари + 9 нови в IntakeTest.kt: SEND/SEND_MULTIPLE/
+  VIEW, линк и Читанка, лимит 10, формат по име+magic, HTML/KFX отказ,
+  safeName, частични изтегляния, seen_files нов/пропуснат/променен/растящ,
+  отнет/липсващ достъп до папката). Лог: gradle-check.log.
+  UI и Android кодът за 1.1 вече са написани (ViewModel, банер, Настройки,
+  манифест). СЛЕДВА: instrumented тест на emulator-5554 (миграция Room 1→2,
+  IncomingFiles.import), KRASIMIRA-1.1.apk, README.
+
+[2026-12-07] ТЕСТ 1.1 — instrumented на emulator-5554 (ARM64), инсталиран
+  върху 1.0 с -r (реална миграция Room 1→2 на съществуващата база):
+  OK (10 tests), 28.5 s, с -e piper true -e edge true. Лог: instrumentation-1.1.log.
+  Нови: ShareImportTest.seenFilesTableExistsAfterMigration,
+  importsByContentNotByNameAndRejectsHtml (без разширение→TXT,
+  "download"=zip с fb2→FB2.ZIP, HTML с име .epub отхвърлен, дубликат),
+  shareSheetCopiesFileIntoLibrary (ImportActivity с ACTION_SEND).
+  Старите 7 теста минават без промяна.
+
+[2026-12-07] РЪЧНА ПРОВЕРКА 1.1 на emulator-5554 (uiautomator, скрипт .scratch/watch/ui.sh):
+  - KRASIMIRA е в „Сподели“ (SEND epub/octet-stream/text/plain/fb2) и „Отвори с“ (VIEW pdf).
+  - ВАЖНО: Android 11+ НЕ позволява ACTION_OPEN_DOCUMENT_TREE за корена на
+    Download („Can't use this folder“). Без MANAGE_EXTERNAL_STORAGE (забранено
+    от заданието) това не се заобикаля. Работи подпапка, напр. Download/Knigi.
+    Добавен е текст FolderWatch.ANDROID_11_HINT в Настройки; README да го обясни.
+  - Download/Knigi избрана → банер „Нови файлове в Изтегляния (1)“ показва само
+    Proverka-papka.txt, а Chast.epub.crdownload е игнориран. „Добави избраните“ → книгата е в
+    „Нови“, TXT • Готова. Нов файл → предложен; „Пропусни“ → след повторно
+    сканиране не се предлага.
+  - Преименувана папка → „Няма достъп до следената папка…“ + „Избери папката
+    отново“/„Спри следенето“. (Папката е върната: Download/Knigi.)
+  - Периодичният FolderScanWorker (6 ч) и известието не са наблюдавани на живо.
+
+[2026-12-07] КРИТИЧНА НАХОДКА И ПОПРАВКА (засяга и 1.0):
+  „Глас БГ“ НЕ работеше на Android изобщо. Всяко пускане тихо минаваше на
+  резервния системен глас („Използва се българският системен глас.“).
+  Причини: (1) Android ICU regex отхвърля флага (?U) / (?iUs) в
+  GlasBgFrontend (PatternSyntaxException); (2) AGP пакетира en_bg.tsv.gz като
+  разархивиран assets/bgmtts/en_bg.tsv → FileNotFound при латински думи.
+  Поправка: unicodeFlag (празен на Android, "(?U)" на JVM) и четене на
+  en_bg.tsv.gz ИЛИ en_bg.tsv. Резервният преход вече логва Log.w("KRASIMIRA", …).
+  Старият smoke тест 1.0 не го хващаше. Сега: ReaderSmokeTest проверява,
+  че issue е празен (няма резервен глас), а новият GlasBgDeviceTest пуска
+  golden frontend/IPA/токени и golden аудио (±160 семпъла, RMS ±10%) на
+  устройството. Golden файловете се добавят към androidTest ресурсите от
+  src/test/resources/golden (build.gradle.kts).
+  ТЕСТ: JVM 31/31 OK; instrumented OK (11 tests), 26 s, emulator-5554,
+  -e piper true -e edge true. Лог: instrumentation-1.1.log.
+  KRASIMIRA-1.0.apk в корена е СТАРИЯТ 1.0 билд с този дефект (запазен като
+  история); за реална употреба ползвай KRASIMIRA-1.1.apk.
+
+[2026-12-07 21:10] ДЕФЕКТ ОТ ПОТРЕБИТЕЛЯ: книга от Читанка → приложението се
+  затваря при отваряне/пускане. Причина: lowmemorykiller убива процеса при
+  ~2,8 GB RSS (нативна памет; Java heap ~7 MB). Kotlin Regex.findAll създава
+  нов Matcher за всяко съвпадение, а ICU на Android копира целия текст в
+  нативна памет всеки път. BulgarianText.sentences() върху книга с 291k/713k
+  знака и хиляди изречения → GB памет. В JVM не се проявява (~20 MB).
+  Поправка: Regex.allMatches() в BulgarianText.kt (един Matcher), ползва се в
+  sentences(), decode() (mojibake) и BookSpeechPlan (таговете за глас).
+  НЕ ползвай findAll/replace{lambda} върху целия текст на книга.
+  Тест: GlasBgDeviceTest.largeBookSentencesDoNotExhaustNativeMemory
+  (12 500 абзаца, нативен ръст < 150 MB). JVM 31/31, device OK (12 tests).
+  Ръчно: „Мога да прескачам локви“ (713k знака, EPUB от Читанка) се отваря,
+  чете с Глас БГ 30 s без резервен глас, PSS стабилно ~460 MB.
+
+[2026-12-07 21:41] ИКОНА: от Gemini_Generated_Image_7qymrl7qymrl7qym.jpeg (портрет,
+  2048x2048, корен на проекта). Изрязване (0,60,1960,2020) → mipmap-*/ic_launcher_photo.png
+  (108–432 px); адаптивна mipmap-anydpi-v26/ic_launcher(.xml|_round.xml), снимката е
+  background, foreground прозрачен. Старият drawable/ic_krasimira.xml е изтрит.
+  Lint/JVM/assemble OK; проверено на началния екран на емулатора.
+  KRASIMIRA-1.1.apk е обновен (същата версия 1.1/2).
+
+[2026-12-07 21:42] Надпис под иконата: app_name = "Krasimira" (по желание на
+  потребителя). Заглавната лента и известията остават APP_TITLE "KRASIMIRA 1.1".
+  Lint/JVM/assemble OK; проверено в списъка с приложения на емулатора.
+
+[2026-12-07 21:44] Лого на всеки екран: AppLogo() в MainActivity.kt (кръгъл
+  R.mipmap.ic_launcher_photo) в TopAppBar до APP_TITLE (Библиотека, Читанка,
+  Настройки, екран на книгата), голямо в „За приложението“ и в трите диалога на
+  ImportActivity (споделяне). Lint/JVM/assemble OK; снимки на емулатора проверени.
+
+[2026-12-07 21:50] ПРЕИМЕНУВАНЕ: приложението се казва „Lyra“ (желание на потребителя).
+  Видимо: app_name "Lyra" (под иконата), APP_TITLE "Lyra 1.1" (лента, известия,
+  „За приложението“, споделяне), User-Agent "Lyra/1.1 (Android; OPDS reader)",
+  съобщение в DjvuNative, README. НЕ са сменени: пакетът bg.krasimira.reader,
+  класовете KrasimiraApp/KrasimiraTheme, папката KRASIMIRA, Log tag — за да се
+  инсталира върху старата версия и да се пазят данните.
+  APK: Lyra-1.1.apk в корена; старият KRASIMIRA-1.1.apk е преместен в .scratch/old-apk/.
+  Тест: lint/assemble OK, JVM 31/31, device OK (12 tests); на емулатора
+  лентата „Lyra 1.1“ и надпис „Lyra“ под иконата.
+
+==========================================================================
+1.2 РЕДИЗАЙН (design/REDESIGN_PROMPT.md) — В ХОД
+==========================================================================
+[2026-12-07 22:50] Код написан и компилира: lint OK, JVM 31/31.
+  Нов пакет ui/: theme/Theme.kt (Lyra цветове, Literata, LocalDark), Icons.kt
+  (собствени ImageVector от SVG пътищата в design/ — НЕ material-icons-extended,
+  защото debug APK не минава през R8), BookCover.kt (+AppLogo), Common.kt,
+  LibraryScreen, WelcomeScreen, PlayerScreen, ReadAlong, VoiceSheet, MiniPlayer,
+  Sheets (скорост/таймер/глави/следени файлове). CatalogScreen.kt и
+  ReaderSettings.kt преоформени на място (+AboutScreen, PRIVACY_URL).
+  MainActivity = вход + навигация (selected книга → тъмен плейър; readAlong флаг).
+  ViewModel: само setSpeed(book, speed) (скорост, докато не свири).
+  Шрифт: Literata 3.103 static TTF (Regular/Medium/SemiBold/Bold) от
+  github.com/googlefonts/literata releases → res/font/, OFL в assets/licenses/.
+  Икона: adaptive, фон #2F3A8F, лира #F0A73A в 66 dp зона, monochrome слой;
+  ic_launcher_photo е премахнат. versionCode 3, versionName 1.2.
+  СЛЕДВА: инсталиране, instrumented, снимки в design/screenshots/, TalkBack преглед.
+
+[2026-12-07 22:47] 1.2 ГОТОВ. Тестове: lint OK, JVM 31/31, device OK (12 tests).
+  Снимки в design/screenshots/ (светла и тъмна тема), сравнени с design/screens/.
+  Поправени при сравнението: плъзгачът в плейъра (тънък 4 dp + палец 16 dp вместо M3);
+  ReadAlong заглавие/икони бяха бели върху бяло (вложена тема наследяваше
+  LocalContentColor от тъмния плейър) → темата се избира в ReaderHome
+  (forceDark = книга && !readAlong), статус лентата следва темата; тъмен ReadAlong —
+  компактният плейър на #1D2040; системните гласове се различават (офлайн/онлайн).
+  TalkBack: всички бутони само с икона имат contentDescription; „Аа“ и индикаторите
+  за зареждане имат описание; зоните за докосване са ≥ 48 dp (чипове 36 dp визуално
+  в 48 dp зона, както в дизайна).
+  РЕШЕНИЯ (отклонения от дизайна/заданието):
+  - Иконите са собствени ImageVector (ui/Icons.kt) по SVG пътищата, без
+    material-icons-extended: потребителят изпраща debug APK, който не минава през R8.
+  - Читанка: плочки за ВСИЧКИ навигационни входове на реалния OPDS корен (8 при
+    Читанка), първата е primary; секцията „Нови в каталога“ от макета НЕ е добавена
+    (би изисквала втора заявка към сайта = нова функция).
+  - Библиотека: бутоните „Търси“ и „Сортиране“ от макета НЕ са добавени (нямат
+    съществуваща функция зад тях). Welcome запазва долната навигация, за да са
+    достъпни Настройки преди първата книга.
+  - Настройки › Слушане има допълнителен ред „Скорост и паузи“ (скорост по
+    подразбиране, пауза между абзаци); „Подготвени откъси напред“ е в „Офлайн звук“;
+    „Максимален размер на файл“ е в „Следени папки“ — за да остане всяка функция достъпна.
+  - „Чуй пример“ е направен: ползва съществуващия ReaderViewModel.preview().
+  - Скорост при спряна книга се пази чрез новото ReaderViewModel.setSpeed().
+  - Шрифт: Literata статични TTF от googlefonts/literata 3.103 (имаше мрежа).
+  НЕПРОВЕРЕНО: TalkBack с реален четец (прегледът е по код); диалозите на
+  ImportActivity в новия стил не са снимани; таймер/глави sheet не са снимани
+  (кодът е в Sheets.kt); монохромната (тематична) икона на Android 13+ не е видяна.
+  Емулатор: данните на приложението са възстановени от .scratch/backup/app-data.tar
+  след снимката на Welcome; следената папка Download/Knigi е избрана отново.
+
+[2026-12-07 23:00] ДЕФЕКТ ОТ ПОТРЕБИТЕЛЯ: „Каталогът върна неочакван отговор.“ в Читанка.
+  Причина: търсачката на Читанка (books/search.opds) търси САМО по заглавие и при
+  0 резултата връща HTTP 404 с валиден празен Atom feed → OpdsClient го приемаше
+  за INVALID. Изтеглянията работят (302 → m3.chitanka.info/cache/dl/…, проверено).
+  Поправка: Opds.kt — 404 с xml тип и download=false = празен feed (не грешка);
+  CatalogScreen — „Няма намерени книги. Търсенето … е по заглавие … „Автори““.
+  Втори дефект: подсказките (search.suggest) са „Заглавие – Автор“ и търсенето по
+  целия низ даваше 0 → при избор на подсказка се търси само заглавието.
+  Тест: OpdsTest.searchWithoutHitsIsAnEmptyFeedButMissingBookStaysAnError.
+  JVM 32/32, device OK (12 tests). Проверено на емулатора („Vazov“ → съобщение).
+  ЕМУЛАТОР: добавена клавиатура Gboard „Български (България)“ — фонетична подредба
+  (я в е р т ъ…); settings secure show_ime_with_hard_keyboard=1, за да се вижда
+  екранната клавиатура при клавиатурата на Mac. Превключване: глобус/дълго натискане
+  на интервала или Ctrl+Space. Физическата подредба в системните настройки остава
+  „English (US)“ (Android не предложи отделен ред за българския подтип).
+
+[2026-12-07 23:05] ПРЕИМЕНУВАНЕ: приложението се казва „NTM Reader“ (желание на потребителя).
+  Видимо: app_name, APP_TITLE "NTM Reader 1.2", Welcome, „За NTM Reader и поверителност“,
+  екран „За…“, описание на логото, съобщение в DjvuNative, README.
+  User-Agent: "NTMReader/1.2 (Android; OPDS reader)" (без интервал в продуктовия токен).
+  НЕ са сменени: пакет bg.krasimira.reader, вътрешни имена (LyraTheme, LyraIcons,
+  Lyra цветове), логото-лира, папката KRASIMIRA. Версията остава 1.2 / code 3.
+  APK: NTM-Reader-1.2.apk; Lyra-1.2.apk е преместен в .scratch/old-apk/.
+  Тест: lint OK, JVM 32/32, device OK (12 tests); на емулатора „NTM Reader“ под иконата.
+
+[2026-12-07 23:30] ЛОГО NTM: източник https://ntmplatform.com/assets/logo.jpg (393x393, бял фон),
+  свален в .scratch/ntm-logo/. Изрязани само големите букви NTM (без „NTM PLATFORM“),
+  белият фон → прозрачност → res/drawable-nodpi/ntm_logo.png (848x540).
+  Launcher: adaptive, фон #FFFFFF, foreground = mipmap-*/ic_launcher_foreground.png
+  (буквите 56 dp широки в 108 dp платно), monochrome = същият слой; лирата
+  (drawable/ic_launcher_foreground.xml и LyraIcons.Mark) е премахната.
+  AppLogo() в ui/BookCover.kt = буквите NTM на бяла заоблена плочка — ползва се във
+  Welcome, „За NTM Reader“ и диалозите на ImportActivity. Надпис под иконата: „NTM Reader“.
+  Тест: lint OK, JVM 32/32, device OK (12 tests); снимки design/screenshots/launcher_icon.png,
+  about_light.png. Тематичната (монохромна) икона на Android 13+ не е видяна.
+
+[2026-12-07 23:52] „Няма надпис под иконата“: иконата беше в долния ред (dock) на Pixel
+  лаунчера като предложено приложение. Там лаунчерът не показва надписи на никое
+  приложение. Не е дефект в APK (label "NTM Reader" е видим в списъка с приложения).
+  На емулатора NTM Reader е добавен на началния екран („Add to home screen“) —
+  там се вижда надпис „NTM Reader“. Предложението в dock-а беше махнато при опит за влачене.
+
+[2026-12-08] СМЯНА НА ГЛАС ОТ НАСТРОЙКИ НА ЖИВО (заявка на потребителя): преди изборът в
+  Настройки › Глас по подразбиране записваше само prefs engine/voice, а книгата, която
+  звучи, има собствен engine/voice → нищо не се чуваше. Нов ReaderViewModel.setDefaultVoice():
+  записва prefs и, ако има активно възпроизвеждане, записва новия глас в книгата и праща
+  player("voice") → PlaybackService.open(changed=true) продължава от началото на текущото
+  изречение. Смяната от плейъра (VoiceSheet за книга) и преди работеше през updateVoice().
+  Тест: ReaderSmokeTest.changingDefaultVoiceSwitchesThePlayingBookAtOnce (женски → мъжки
+  докато свири). Smoke тестовете вече не зависят от гласа по подразбиране на потребителя
+  (withGlasBgDefault задава Глас БГ и връща предишния; на емулатора потребителят е избрал
+  Piper — Димитър, запазено). GlasBgDeviceTest: допуск за дължина 240 семпъла = един блок
+  на подрязването (декодерът е със случаен шум; 1 от 6 пускания даваше 240 при допуск 160).
+  lint OK, JVM 32/32, device OK (13 tests).
+
+[2026-12-08] КАТАЛОЗИ — удобно добавяне (заявка на потребителя). Преди: едно текстово поле с
+  всички адреси по редове (лесно се изтриваха съществуващите). Сега Настройки › Каталози
+  е sheet (ReaderSettings.kt CatalogsSheet): списък с име + адрес и кошче (не и за
+  последния), „Добави каталог“ → диалог само за адреса, „Върни Читанка“ ако е махната,
+  предпочитан формат (чипове). Opds.catalogs()/catalogName()/catalogUrl() (допълва
+  https://, отказва http://). ReaderViewModel.addCatalog(): проверява, че адресът е OPDS
+  (feed с title или entries), пази заглавието в prefs "catalogTitle:<url>", добавя в края
+  на списъка; removeCatalog(). Раздел „Читанка“: заглавие = име на отворения каталог,
+  надписът за chitanka.info само при Читанка, изборът „Каталози“ показва имената.
+  Тест: OpdsTest.catalogAddressesAreFriendlyButHttpsOnly. На емулатора: „example.com“ →
+  „На този адрес няма OPDS каталог…“; „m.gutenberg.org/ebooks.opds/“ → добавен
+  „Project Gutenberg“ (оставен в списъка на емулатора), Читанка запазена.
+  lint OK, JVM 33/33, device OK (13 tests).
+
+[2026-12-08 16:52] Codex, macOS arm64 — лого за APK 1.2 по указание на собственика. Добавени официалната икона drawable-nodpi/ntm_logo.png, монограмът в mipmap-* и фонът в values/colors.xml. AppLogo е обновено в ui/BookCover.kt. Следва изграждане и проверка. Няма Git.
+
+[2026-12-08 16:55] Codex — първият lint/JVM/assemble опит спря при четене на файлове от workspace и беше прекратен. .scratch/logo-update/build.log. Следва ограничено assembleDebug.
+
+[2026-12-08 17:00] Codex, Android 37 — официалното черно-жълто лого е проверено в APK 1.2 и на стартовия екран под надписа NTM Reader. Пълният Gradle build се забави при dataless файлове в Drive. APK е обновен на ниво графични ресурси и Android таблица на ресурсите със запазени DEX, нативни библиотеки и assets. zipalign, apksigner verify и adb install -r са успешни. Предишният APK е в .scratch/logo-update/previous.apk.
+
+[2026-12-08 17:04] Codex, macOS arm64 и Android 37 — предаване на българското NTM Reader 1.2.
+  - Работете в текущата папка Google Drive / TEXT TO AUDIO / KRASIMIRA. За многоезичния проект вижте ../NTM Reader International/HANDOFF.txt. Пътищата към Desktop в старите записи са исторически. Няма Git.
+  - Текущият пакет е bg.krasimira.reader, versionName 1.2, versionCode 3. APK за инсталиране е NTM-Reader-1.2.apk. SHA-256 5088037e0bd383f8d399cc1a729cdc8c0612732e90cdbd76210de6a110d9224a.
+  - Официалната квадратна икона от ../NTM-SITE/ЛОГО/PNG е в app/src/main/res/drawable-nodpi/ntm_logo.png. Жълтият монограм е в app/src/main/res/mipmap-*/ic_launcher_foreground.png, а черният фон е в app/src/main/res/values/colors.xml. Android взема стартовия надпис NTM Reader от app_name в app/src/main/res/values/strings.xml. Ранният запис за AppLogo описва междинна промяна. В окончателния ui/BookCover.kt е възстановена предишната компоновка и тя зарежда обновения ресурс.
+  - Пълният Gradle build за ребрандирането остана блокиран при достъп до файлове, които Google Drive още не е изтеглил локално. Логове .scratch/logo-update/{build,assemble,final-build}.log. Кореновият APK е обновен от предишния тестван APK чрез aapt2 convert, zipalign и apksigner. DEX, нативните библиотеки и assets са проверени по CRC и размер. zipalign -c -P 16 4, apksigner verify и adb -s emulator-5554 install -r са успешни. Проверени са новото лого в приложението и иконата с надпис NTM Reader в списъка с приложения. Общата снимка е ../NTM Reader International/.scratch/codex/logo-update/launcher-crop.png. Резервният предишен APK е .scratch/logo-update/previous.apk. Записът за 33 JVM и 13 Android теста се отнася до предишния build.
+  - Следваща стъпка: след като изходните файлове и app/libs/sherpa-onnx-1.12.23-isolated.aar се заредят локално, изпълнете ./build-local.sh lint testDebugUnitTest assembleDebug assembleDebugAndroidTest. Инсталирайте и проверете получения APK и инструменталния пакет само за bg.krasimira.reader. Потвърдете логото и надписа, после заменете кореновия APK с проверения Gradle файл.
+
+[2026-12-09 14:30] Codex, macOS ARM64 — first signed build failed at mergeDebugAssets reading stress_small.onnx. Restoring the exact asset from the International copy after SHA-256 verification.
+
+[2026-12-09 14:32] Codex, macOS ARM64 — signed build retry failed at R8 because kXML bundled the Android XmlPullParser interface. Aligned BookExtraction.kt and Opds.kt with the platform factory used by International; kXML is now a JVM test dependency. Rebuilding all requested tasks.
+
+[2026-12-09 14:35] Codex, macOS ARM64 — JVM tests TESTED (33 passed, no failures or skips) and assembleDebug completed. Release optimization and packaging still in progress.
+
+[2026-12-09 14:37] Codex, macOS ARM64 — bundleRelease and signReleaseBundle passed. keytool -printcert -jarfile and jarsigner -verify confirmed the expected upload certificate (CN=NTM PLATFORM). Copied NTM-Reader-1.2.aab to the project root and verified identical bytes. Gradle log .scratch/codex/signing/build-final.log. The original lint workers stalled in file reads on Drive. Running ./build-local.sh lint --offline separately.

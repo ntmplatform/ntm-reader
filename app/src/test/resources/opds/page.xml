@@ -1,0 +1,15 @@
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/">
+<title>Нови книги — страница 1 от 2</title>
+<entry>
+  <title>Примерна книга</title><id>urn:x-chitanka:book:25</id>
+  <author><name>Примерен автор</name><uri>/person/primer.opds</uri></author><dc:language>bg</dc:language><dc:issued>2026-04-15</dc:issued>
+  <link rel="http://opds-spec.org/image" href="//assets2.chitanka.info/25.1000.jpg"/>
+  <link rel="http://opds-spec.org/image/thumbnail" href="//assets2.chitanka.info/25.200.jpg"/>
+  <link rel="http://opds-spec.org/acquisition" href="/book/25.fb2.zip" type="application/x-fictionbook+xml"/>
+  <link rel="http://opds-spec.org/acquisition" href="/book/25.epub" type="application/epub+zip"/>
+  <link rel="http://opds-spec.org/acquisition" href="/book/25.txt.zip" type="application/zip"/>
+  <link rel="http://opds-spec.org/acquisition" href="/book/25.sfb.zip" type="application/zip"/>
+</entry>
+<entry><id>urn:x-chitanka:book:25</id><title>Повторение</title></entry>
+<link rel="next" href="/new/books.opds/2" type="application/atom+xml;profile=opds-catalog"/>
+</feed>

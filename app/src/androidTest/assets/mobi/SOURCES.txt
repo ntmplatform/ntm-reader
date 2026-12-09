@@ -1,0 +1,4 @@
+Fixtures from https://github.com/bfabiszewski/libmobi/tree/public/tests/samples
+book.mobi: sample-cp1252.mobi
+book.azw3: sample-obfuscated-fonts.mobi (MOBI file version 8 / KF8, no book DRM)
+protected.mobi: sample-drm-v1.mobi (used for rejection only)

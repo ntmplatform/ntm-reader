@@ -1,0 +1,18 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-07T19:30:00Z"},"title":"Lyra — редизайн за Google Play","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"1 · Библиотека"},
+"Welcome.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"0 · Първо отваряне"},
+"Player.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"2 · Слушане"},
+"ReadAlong.dc.html":{"x":1410,"y":0,"w":390,"h":844,"title":"3 · Текст"},
+"Voice.dc.html":{"x":1880,"y":0,"w":390,"h":844,"title":"4 · Избор на глас"},
+"Catalog.dc.html":{"x":0,"y":1204,"w":390,"h":844,"title":"5 · Читанка"},
+"Settings.dc.html":{"x":470,"y":1204,"w":390,"h":844,"title":"6 · Настройки"},
+"Icon.dc.html":{"x":940,"y":1204,"w":512,"h":512,"title":"Икона 512×512"},
+"Feature.dc.html":{"x":1532,"y":1204,"w":1024,"h":500,"title":"Feature graphic 1024×500"}
+},
+"order":["Main.dc.html","Welcome.dc.html","Player.dc.html","ReadAlong.dc.html","Voice.dc.html","Catalog.dc.html","Settings.dc.html","Icon.dc.html","Feature.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-260,"text":"Lyra — основни екрани","kind":"title1","maxW":2270},
+"t2":{"x":0,"y":944,"text":"Каталог, настройки и Google Play","kind":"title1","maxW":2556}
+},
+"designSystems":[]}

@@ -1,0 +1,42 @@
+[
+ {
+  "file": "ref_0_woman_1.0.wav",
+  "text": "Здравейте! Как сте днес?",
+  "voice": "woman",
+  "speed": 1.0,
+  "samples": 54960,
+  "seconds": 2.29,
+  "rms": 0.0541,
+  "peak": 0.33043
+ },
+ {
+  "file": "ref_1_man_1.0.wav",
+  "text": "Здравейте! Как сте днес?",
+  "voice": "man",
+  "speed": 1.0,
+  "samples": 54240,
+  "seconds": 2.26,
+  "rms": 0.06665,
+  "peak": 0.68514
+ },
+ {
+  "file": "ref_2_woman_1.0.wav",
+  "text": "На 12.05.2024 г. срещата ще се проведе в зала 3.",
+  "voice": "woman",
+  "speed": 1.0,
+  "samples": 135600,
+  "seconds": 5.65,
+  "rms": 0.06093,
+  "peak": 0.32336
+ },
+ {
+  "file": "ref_3_man_1.5.wav",
+  "text": "Той каза: „Ще дойда утре“ — и си тръгна…",
+  "voice": "man",
+  "speed": 1.5,
+  "samples": 64160,
+  "seconds": 2.673,
+  "rms": 0.0685,
+  "peak": 0.6827
+ }
+]

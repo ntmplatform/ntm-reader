@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<title>Lyra — Първо отваряне</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2F3A8F}a:hover{color:#1E2766}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F4F5F9; color: #16182E; font-family: Inter, system-ui, sans-serif; padding: 56px 24px 32px">
+
+  <div style="width: 72px; height: 72px; border-radius: 20px; background: #2F3A8F; color: #F0A73A; display: flex; align-items: center; justify-content: center">
+    <svg role="img" aria-label="Lyra" width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 10c-6 9-5 20 4 26h12c9-6 10-17 4-26"></path><path d="M13 14h22"></path><path d="M19 33v-8M24 33V18M29 33v-11"></path><path d="M24 3.5v3M22.5 5h3" stroke-width="2"></path></svg>
+  </div>
+
+  <h1 style="margin: 28px 0 0; font-family: Literata, Georgia, serif; font-size: 34px; line-height: 1.15; font-weight: 600; letter-spacing: -0.4px">Слушайте книгите си на български</h1>
+  <p style="margin: 14px 0 0; font-size: 16px; line-height: 1.5; color: #565B73">Добавете книга и Lyra ще я прочете на глас. Гласът „Глас БГ“ работи без интернет.</p>
+
+  <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 32px">
+    <div style="display: flex; gap: 14px; align-items: flex-start; background: #FFFFFF; border: 1px solid #E3E5EE; border-radius: 16px; padding: 14px">
+      <div style="width: 40px; height: 40px; border-radius: 12px; background: #E6E8F7; color: #2F3A8F; display: flex; align-items: center; justify-content: center; flex: none">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+      </div>
+      <div>
+        <div style="font-size: 15px; font-weight: 600">От файл в телефона</div>
+        <div style="font-size: 13px; line-height: 1.4; color: #565B73; margin-top: 2px">EPUB, FB2, PDF, DOCX, TXT, MOBI, DJVU и други</div>
+      </div>
+    </div>
+    <div style="display: flex; gap: 14px; align-items: flex-start; background: #FFFFFF; border: 1px solid #E3E5EE; border-radius: 16px; padding: 14px">
+      <div style="width: 40px; height: 40px; border-radius: 12px; background: #E6E8F7; color: #2F3A8F; display: flex; align-items: center; justify-content: center; flex: none">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"></circle><circle cx="6" cy="12" r="2.5"></circle><circle cx="18" cy="19" r="2.5"></circle><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"></path></svg>
+      </div>
+      <div>
+        <div style="font-size: 15px; font-weight: 600">„Сподели“ от друго приложение</div>
+        <div style="font-size: 13px; line-height: 1.4; color: #565B73; margin-top: 2px">От Chrome, Файлове или Facebook изберете Lyra</div>
+      </div>
+    </div>
+    <div style="display: flex; gap: 14px; align-items: flex-start; background: #FFFFFF; border: 1px solid #E3E5EE; border-radius: 16px; padding: 14px">
+      <div style="width: 40px; height: 40px; border-radius: 12px; background: #E6E8F7; color: #2F3A8F; display: flex; align-items: center; justify-content: center; flex: none">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M15.5 8.5l-2 5-5 2 2-5z"></path></svg>
+      </div>
+      <div>
+        <div style="font-size: 15px; font-weight: 600">От Читанка</div>
+        <div style="font-size: 13px; line-height: 1.4; color: #565B73; margin-top: 2px">Хиляди свободни книги, сваляни с едно докосване</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex: 1"></div>
+
+  <a href="Main.dc.html" style="height: 56px; border-radius: 28px; background: #2F3A8F; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+    Избери книги
+  </a>
+  <a href="Catalog.dc.html" style="height: 52px; margin-top: 8px; border-radius: 26px; color: #2F3A8F; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">Разгледай Читанка</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<title>Читанка</title>
+<link rel="search" href="/books/search.osd" type="application/opensearchdescription+xml"/>
+<entry><title>Нови книги</title><id>urn:x-chitanka:nav:new</id><link type="application/atom+xml;profile=opds-catalog" href="/new/books.opds"/></entry>
+<entry><title>Автори</title><id>urn:x-chitanka:nav:authors</id><link type="application/atom+xml;profile=opds-catalog" href="/authors.opds"/></entry>
+</feed>

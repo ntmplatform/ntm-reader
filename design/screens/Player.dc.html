@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<title>Lyra — Слушане</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#F6C46E}a:hover{color:#FFFFFF}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #12142A; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; padding: 24px 16px 24px">
+
+  <header style="display: flex; align-items: center; height: 48px">
+    <a href="Main.dc.html" aria-label="Затвори плейъра" style="width: 48px; height: 48px; border-radius: 24px; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </a>
+    <div style="flex: 1; text-align: center; font-size: 13px; color: #A9ADC9">Част първа</div>
+    <button aria-label="Още действия" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>
+    </button>
+  </header>
+
+  <div style="display: flex; justify-content: center; margin-top: 20px">
+    <div style="width: 236px; height: 336px; border-radius: 14px; background: #7A2E2E; box-shadow: 0 24px 48px rgba(0,0,0,0.45); box-sizing: border-box; padding: 26px 22px; display: flex; flex-direction: column; justify-content: space-between">
+      <div style="font-family: Literata, Georgia, serif; font-size: 36px; font-weight: 700; line-height: 1.05">Под игото</div>
+      <div style="font-size: 14px; opacity: 0.85">Иван Вазов</div>
+    </div>
+  </div>
+
+  <div style="margin-top: 24px; padding: 0 8px">
+    <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 24px; font-weight: 600">Под игото</h1>
+    <div style="font-size: 15px; color: #A9ADC9; margin-top: 4px">Иван Вазов · Глава 1 · Гост</div>
+  </div>
+
+  <div style="margin-top: 20px; padding: 0 8px">
+    <div style="position: relative; height: 20px; display: flex; align-items: center">
+      <div style="width: 100%; height: 4px; border-radius: 2px; background: #32365C"></div>
+      <div style="position: absolute; left: 0; width: 3%; height: 4px; border-radius: 2px; background: #F0A73A"></div>
+      <div style="position: absolute; left: 3%; margin-left: -8px; width: 16px; height: 16px; border-radius: 8px; background: #F0A73A"></div>
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #A9ADC9; margin-top: 4px">
+      <span>0:16:12</span><span>−10:30:05</span>
+    </div>
+  </div>
+
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 16px; padding: 0 8px">
+    <button aria-label="Предишна глава" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M18 6v12l-9-6z"></path><rect x="5" y="6" width="2.2" height="12" rx="1"></rect></svg>
+    </button>
+    <button aria-label="Назад 10 секунди" style="width: 56px; height: 56px; border: 0; border-radius: 28px; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center; position: relative">
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"></path><path d="M4 4v4h4"></path></svg>
+      <span style="position: absolute; font-size: 10px; font-weight: 700; top: 22px">10</span>
+    </button>
+    <button aria-label="Пауза" style="width: 80px; height: 80px; border: 0; border-radius: 40px; background: #F0A73A; color: #12142A; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"></rect><rect x="14" y="5" width="4" height="14" rx="1.2"></rect></svg>
+    </button>
+    <button aria-label="Напред 10 секунди" style="width: 56px; height: 56px; border: 0; border-radius: 28px; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center; position: relative">
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"></path><path d="M20 4v4h-4"></path></svg>
+      <span style="position: absolute; font-size: 10px; font-weight: 700; top: 22px">10</span>
+    </button>
+    <button aria-label="Следваща глава" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6v12l9-6z"></path><rect x="16.8" y="6" width="2.2" height="12" rx="1"></rect></svg>
+    </button>
+  </div>
+
+  <div style="flex: 1"></div>
+
+  <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; background: #1D2040; border-radius: 20px; padding: 8px 4px">
+    <button style="height: 56px; border: 0; background: transparent; color: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; color: #A9ADC9">
+      <span style="font-size: 15px; font-weight: 700; color: #FFFFFF">1,0×</span>Скорост
+    </button>
+    <button style="height: 56px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; color: #F6C46E">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>28 мин
+    </button>
+    <button style="height: 56px; border: 0; background: transparent; color: #A9ADC9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1" fill="#FFFFFF"></circle><circle cx="4.5" cy="12" r="1" fill="#FFFFFF"></circle><circle cx="4.5" cy="18" r="1" fill="#FFFFFF"></circle></svg>Глави
+    </button>
+    <a href="Voice.dc.html" style="height: 56px; color: #A9ADC9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; text-decoration: none">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"></path></svg>Глас
+    </a>
+    <a href="ReadAlong.dc.html" style="height: 56px; color: #A9ADC9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; text-decoration: none">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 10h16M4 14h10M4 18h7"></path></svg>Текст
+    </a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

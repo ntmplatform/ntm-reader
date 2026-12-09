@@ -1,0 +1,3 @@
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Примерен автор</title>
+<entry><title>Книги на автора</title><id>urn:x-chitanka:nav:person:3</id><link href="books.opds" type="application/atom+xml"/></entry>
+</feed>
