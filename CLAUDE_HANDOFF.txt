@@ -391,3 +391,15 @@ Android SDK и adb са в $HOME/Library/Android/sdk. Пакетът е bg.krasi
 [2026-12-09 14:35] Codex, macOS ARM64 — JVM tests TESTED (33 passed, no failures or skips) and assembleDebug completed. Release optimization and packaging still in progress.
 
 [2026-12-09 14:37] Codex, macOS ARM64 — bundleRelease and signReleaseBundle passed. keytool -printcert -jarfile and jarsigner -verify confirmed the expected upload certificate (CN=NTM PLATFORM). Copied NTM-Reader-1.2.aab to the project root and verified identical bytes. Gradle log .scratch/codex/signing/build-final.log. The original lint workers stalled in file reads on Drive. Running ./build-local.sh lint --offline separately.
+
+[2026-12-09 15:35] Codex, macOS ARM64 — signed release rebuild, IN PROGRESS. Running ./build-local.sh lint testDebugUnitTest bundleRelease. Log .scratch/codex/signing/rebuild-public.log.
+
+## Постоянно правило за всеки бъдещ Codex run
+
+След всяка промяна в кода на проекта задължително изпълни
+`git add -A && git commit -m "описание на промяната" && git push`
+към https://github.com/ntmplatform/ntm-reader.
+
+[2026-12-09 15:38] Codex, macOS ARM64 — first rebuild passed Gradle but keytool returned Not a signed jar file. Retrying with existing upload signing properties mapped to the NTM_READER_ prefix for this invocation. Previous signed root AAB preserved. First build log archived as rebuild-public-unsigned.log.
+
+[2026-12-09 15:39] Codex, macOS ARM64 — signed release rebuild TESTED. ./build-local.sh lint testDebugUnitTest bundleRelease succeeded. Homebrew JDK 17 keytool and jarsigner verified CN=NTM PLATFORM and the bundle signature. Copied and compared app/build/outputs/bundle/release/app-release.aab and NTM-Reader-1.2.aab. SHA-256 2ae1ea1945b8cbeddb2d8fd981ac712dc0b86b7c4db06c61e34ba1427722b123. Logs .scratch/codex/signing/rebuild-public*.log. The AAB stays local under .gitignore.
