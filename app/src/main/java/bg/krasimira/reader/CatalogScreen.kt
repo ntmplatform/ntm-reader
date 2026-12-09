@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -29,6 +30,7 @@ import bg.krasimira.reader.ui.NoticeCard
 import bg.krasimira.reader.ui.SectionLabel
 import bg.krasimira.reader.ui.outlined
 import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -201,21 +203,63 @@ internal fun CatalogScreen(model: ReaderViewModel, page: CatalogPage, prefs: Map
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun ChallengeDialog(url: String, onDismiss: () -> Unit, retry: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Потвърждение от каталога") },
-        text = { AndroidView(modifier = Modifier.fillMaxWidth().height(360.dp), factory = { context ->
-            WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.allowFileAccess = false
-                settings.allowContentAccess = false
-                CookieManager.getInstance().setAcceptCookie(true)
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
-                        request.url.scheme != "https"
+    val context = LocalContext.current
+    var webView by remember(url) { mutableStateOf<WebView?>(null) }
+    var stalled by remember(url) { mutableStateOf(false) }
+    val host = Uri.parse(url).host
+    val isChitanka = host == "chitanka.info" || host?.endsWith(".chitanka.info") == true
+
+    LaunchedEffect(webView, stalled) {
+        val view = webView ?: return@LaunchedEffect
+        if (!stalled) {
+            delay(20_000)
+            view.stopLoading()
+            stalled = true
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Потвърждение от каталога") },
+        text = {
+            Column {
+                if (stalled) {
+                    Text("Каталогът не отговори навреме. Ако проверката е минала, натиснете „Обнови каталога“.")
+                    if (isChitanka) TextButton(onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chitanka.info/"))) }
+                    }) { Text("Отвори Читанка в браузъра") }
+                } else {
+                    Text("Ако сайтът покаже, че проверката е минала, натиснете „Обнови каталога“.")
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().height(360.dp),
+                        factory = { viewContext ->
+                            WebView(viewContext).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.allowFileAccess = false
+                                settings.allowContentAccess = false
+                                CookieManager.getInstance().setAcceptCookie(true)
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
+                                        request.url.scheme != "https"
+
+                                    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                                        if (request.isForMainFrame) stalled = true
+                                    }
+                                }
+                                webView = this
+                                loadUrl(url)
+                            }
+                        },
+                        onRelease = {
+                            if (webView === it) webView = null
+                            it.destroy()
+                        }
+                    )
                 }
-                loadUrl(url)
             }
-        }, onRelease = { it.destroy() }) },
-        confirmButton = { TextButton(onClick = retry) { Text("Продължи след проверката") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отказ") } })
+        },
+        confirmButton = { TextButton(onClick = retry) { Text("Обнови каталога") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Затвори") } }
+    )
 }

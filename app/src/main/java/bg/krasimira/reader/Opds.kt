@@ -232,11 +232,13 @@ internal class OpdsClient(
             if (range != null && ifRange != null) { header("Range", "bytes=$range-"); header("If-Range", ifRange) }
         }.build()
         try {
-            client.newCall(request).execute().use { response ->
+            val call = client.newCall(request)
+            if (!download) call.timeout().timeout(15, TimeUnit.SECONDS)
+            call.execute().use { response ->
                 val type = response.header("Content-Type").orEmpty()
                 if (response.code in setOf(403, 503) && (response.header("cf-mitigated") == "challenge" ||
                         type.contains("html") && response.peekBody(8192).string().contains("cf-chl", true))) {
-                    throw OpdsFailure(OpdsFailure.Kind.CHALLENGE, url)
+                    throw OpdsFailure(OpdsFailure.Kind.CHALLENGE, response.request.url.toString())
                 }
                 // Chitanka answers a search without hits with 404 and an empty Atom feed: that is "no results", not an error.
                 val emptyFeed = response.code == 404 && !download && type.contains("xml")

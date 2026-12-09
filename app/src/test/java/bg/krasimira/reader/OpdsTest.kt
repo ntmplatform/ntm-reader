@@ -48,6 +48,7 @@ class OpdsTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setHeader("Content-Type", "application/atom+xml").setBody(body("root.xml")))
             server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "73"))
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/verify.opds"))
             server.enqueue(MockResponse().setResponseCode(503).setHeader("Content-Type", "text/html").setHeader("cf-mitigated", "challenge"))
             val client = OpdsClient(folder.newFolder())
             val root = server.url("/catalog.opds").toString()
@@ -62,6 +63,7 @@ class OpdsTest {
             assertEquals(900L, Opds.retryAfter(null, 10))
             val challenge = runCatching { client.feed(server.url("/challenge.opds").toString()) }.exceptionOrNull() as OpdsFailure
             assertEquals(OpdsFailure.Kind.CHALLENGE, challenge.kind)
+            assertEquals(server.url("/verify.opds").toString(), challenge.url)
         }
     }
 
