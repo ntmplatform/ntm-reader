@@ -11,15 +11,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import bg.krasimira.reader.DEVELOPER_WEBSITE_URL
 import bg.krasimira.reader.ui.theme.Literata
 
 /** First launch: an empty library explains the three ways to add a book. */
 @Composable
 internal fun WelcomeScreen(onAdd: () -> Unit, onCatalog: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 56.dp, bottom = 24.dp)) {
@@ -40,6 +43,12 @@ internal fun WelcomeScreen(onAdd: () -> Unit, onCatalog: () -> Unit) {
         }
         TextButton(onClick = onCatalog, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(52.dp)) {
             Text("Разгледай Читанка", style = MaterialTheme.typography.titleMedium)
+        }
+        TextButton(
+            onClick = { runCatching { uriHandler.openUri(DEVELOPER_WEBSITE_URL) } },
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Text("by NTM PLATFORM", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
     }
 }

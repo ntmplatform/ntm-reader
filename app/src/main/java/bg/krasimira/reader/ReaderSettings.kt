@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -33,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
+internal const val DEVELOPER_WEBSITE_URL = "https://ntmplatform.com/"
 internal const val PRIVACY_URL = "https://ntmplatform.com/bg/ntm-reader/poveritelnost/"
 
 /** Grouped settings; each row opens a sheet or dialog with the existing controls. */
@@ -195,6 +197,7 @@ private fun SettingSlider(label: String, current: Float, range: ClosedFloatingPo
 @Composable
 internal fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     var license by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { license = withContext(Dispatchers.IO) { context.assets.open("bgmtts/LICENSE").bufferedReader().use { it.readText() } } }
     val scheme = MaterialTheme.colorScheme
@@ -213,6 +216,19 @@ internal fun AboutScreen(onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(scheme.surface)) {
                 SettingsRow("Политика за поверителност", "", first = true) {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL)))
+                }
+                HorizontalDivider()
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                        .clickable { runCatching { uriHandler.openUri(DEVELOPER_WEBSITE_URL) } }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Разработчик: NTM PLATFORM", style = MaterialTheme.typography.bodyMedium)
+                        Text("ntmplatform.com", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
+                    Icon(LyraIcons.ChevronRight, null, Modifier.size(18.dp), tint = Lyra.Read)
                 }
                 SettingsRow("chitanka.info", "") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chitanka.info"))) }
             }
