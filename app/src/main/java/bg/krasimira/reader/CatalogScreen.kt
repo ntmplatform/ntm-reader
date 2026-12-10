@@ -1,13 +1,7 @@
 package bg.krasimira.reader
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
-import android.webkit.CookieManager
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -26,11 +20,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import bg.krasimira.reader.ui.BookCover
 import bg.krasimira.reader.ui.LyraIcons
-import bg.krasimira.reader.ui.NoticeCard
 import bg.krasimira.reader.ui.SectionLabel
 import bg.krasimira.reader.ui.outlined
 import androidx.compose.foundation.lazy.rememberLazyListState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.work.WorkInfo
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -50,11 +41,11 @@ internal fun CatalogScreen(model: ReaderViewModel, page: CatalogPage, prefs: Map
     val download by model.downloadState.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var choose by remember { mutableStateOf(false) }
-    var showChallenge by rememberSaveable { mutableStateOf(false) }
+    val downloadPrompt by model.downloadPrompt.collectAsState()
     var copyright by rememberSaveable { mutableStateOf(prefs["seenChitanka"] != "yes") }
     val links = remember(prefs["catalogs"]) { Opds.catalogs(prefs) }
     val current = page.trail.firstOrNull()?.first ?: links.first()
-    val chitanka = runCatching { java.net.URI(current).host.orEmpty().endsWith("chitanka.info") }.getOrDefault(false)
+    val chitanka = Opds.isChitanka(current)
     val list = rememberLazyListState()
     val next = page.feed?.next
     LaunchedEffect(next, page.loading, page.issue) {
@@ -103,9 +94,18 @@ internal fun CatalogScreen(model: ReaderViewModel, page: CatalogPage, prefs: Map
                 Text(page.trail.drop(1).joinToString(" / ") { it.second }, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
-            if (page.issue.isNotBlank()) Column(Modifier.padding(top = 12.dp)) {
-                NoticeCard(page.issue, error = true, action = if (page.challenge.isNotBlank()) "Отвори проверката" else "Опитай отново") {
-                    if (page.challenge.isNotBlank()) showChallenge = true else model.retryCatalog()
+            if (page.issue.isNotBlank()) {
+                Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(scheme.surface).padding(12.dp)) {
+                    Text(page.issue, style = MaterialTheme.typography.bodyMedium)
+                    FlowRow {
+                        page.browserUrl?.let { url ->
+                            TextButton(onClick = {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }) { Text("Разгледай в браузъра") }
+                        }
+                        TextButton(onClick = model::retryCatalog) { Text("Обнови каталога") }
+                    }
                 }
             }
             if (page.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
@@ -195,71 +195,33 @@ internal fun CatalogScreen(model: ReaderViewModel, page: CatalogPage, prefs: Map
             Text(Opds.COPYRIGHT)
             TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chitanka.info"))) }) { Text("chitanka.info") }
         } }, confirmButton = { TextButton(onClick = { copyright = false; model.set("seenChitanka", "yes") }) { Text("Разбрах") } })
-    if (showChallenge && page.challenge.isNotBlank()) ChallengeDialog(page.challenge, { showChallenge = false }) {
-        showChallenge = false; model.retryCatalog()
-    }
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun ChallengeDialog(url: String, onDismiss: () -> Unit, retry: () -> Unit) {
-    val context = LocalContext.current
-    var webView by remember(url) { mutableStateOf<WebView?>(null) }
-    var stalled by remember(url) { mutableStateOf(false) }
-    val host = Uri.parse(url).host
-    val isChitanka = host == "chitanka.info" || host?.endsWith(".chitanka.info") == true
-
-    LaunchedEffect(webView, stalled) {
-        val view = webView ?: return@LaunchedEffect
-        if (!stalled) {
-            delay(20_000)
-            view.stopLoading()
-            stalled = true
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Потвърждение от каталога") },
-        text = {
-            Column {
-                if (stalled) {
-                    Text("Каталогът не отговори навреме. Ако проверката е минала, натиснете „Обнови каталога“.")
-                    if (isChitanka) TextButton(onClick = {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chitanka.info/"))) }
-                    }) { Text("Отвори Читанка в браузъра") }
-                } else {
-                    Text("Ако сайтът покаже, че проверката е минала, натиснете „Обнови каталога“.")
-                    AndroidView(
-                        modifier = Modifier.fillMaxWidth().height(360.dp),
-                        factory = { viewContext ->
-                            WebView(viewContext).apply {
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                settings.allowFileAccess = false
-                                settings.allowContentAccess = false
-                                CookieManager.getInstance().setAcceptCookie(true)
-                                webViewClient = object : WebViewClient() {
-                                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
-                                        request.url.scheme != "https"
-
-                                    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                                        if (request.isForMainFrame) stalled = true
-                                    }
-                                }
-                                webView = this
-                                loadUrl(url)
-                            }
-                        },
-                        onRelease = {
-                            if (webView === it) webView = null
-                            it.destroy()
-                        }
-                    )
+    downloadPrompt?.let { prompt ->
+        AlertDialog(
+            onDismissRequest = model::dismissCatalogDownloadPrompt,
+            title = { Text(prompt.title) },
+            text = {
+                Column {
+                    Text(when {
+                        prompt.canRetry && prompt.browserUrl?.let(Opds::isChitanka) == true -> "Читанка изисква потвърждение за изтегляне."
+                        prompt.canRetry -> "Източникът изисква потвърждение за изтегляне."
+                        prompt.browserUrl != null -> "Можете да продължите изтеглянето в браузъра."
+                        else -> "Източникът все още изисква потвърждение."
+                    })
+                    prompt.browserUrl?.let { url ->
+                        Text("След сваляне отворете файла с NTM Reader.")
+                        TextButton(onClick = {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            model.dismissCatalogDownloadPrompt()
+                        }) { Text("Отвори книгата в браузъра") }
+                    }
                 }
-            }
-        },
-        confirmButton = { TextButton(onClick = retry) { Text("Обнови каталога") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Затвори") } }
-    )
+            },
+            confirmButton = {
+                if (prompt.canRetry) TextButton(onClick = model::retryCatalogDownload) {
+                    Text("Опитай изтеглянето отново")
+                }
+            },
+            dismissButton = { TextButton(onClick = model::dismissCatalogDownloadPrompt) { Text("Затвори") } }
+        )
+    }
 }

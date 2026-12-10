@@ -17,11 +17,13 @@ internal data class CatalogPage(
     val trail: List<Pair<String, String>> = emptyList(),
     val loading: Boolean = false,
     val issue: String = "",
-    val challenge: String = "",
+    val browserUrl: String? = null,
     val search: String = "",
     val suggestions: String = "",
     val hints: List<String> = emptyList(),
 )
+
+internal data class CatalogDownloadPrompt(val title: String, val browserUrl: String?, val canRetry: Boolean)
 
 internal class ReaderViewModel(application: Application) : AndroidViewModel(application) {
     val app = application as KrasimiraApp
@@ -40,7 +42,8 @@ internal class ReaderViewModel(application: Application) : AndroidViewModel(appl
     private var catalogJob: Job? = null
     private var searching: Job? = null
     private var catalogRetry: (() -> Unit)? = null
-    private var catalogRequest: CatalogQueue.Source? = null
+    val downloadPrompt = MutableStateFlow<CatalogDownloadPrompt?>(null)
+    private var downloadRetry: (() -> Unit)? = null
     private var downloadJob: Job? = null
     private var preview: android.media.MediaPlayer? = null
     val offlineProgress = MutableStateFlow("")
@@ -298,7 +301,7 @@ internal class ReaderViewModel(application: Application) : AndroidViewModel(appl
     }
 
     fun root(url: String = Opds.ROOT) {
-        catalog.value = CatalogPage()
+        if (catalog.value.trail.firstOrNull()?.first != url) catalog.value = CatalogPage()
         navigate(url, emptyList())
     }
     fun navigate(url: String, trail: List<Pair<String, String>> = catalog.value.trail) {
@@ -306,13 +309,14 @@ internal class ReaderViewModel(application: Application) : AndroidViewModel(appl
         catalogRetry = { navigate(url, trail) }
         catalogJob = operation {
             val old = catalog.value
-            catalog.value = old.copy(loading = true, issue = "", challenge = "", hints = emptyList())
+            catalog.value = old.copy(loading = true, issue = "", browserUrl = null, hints = emptyList())
             try {
                 val (feed, offline) = withContext(Dispatchers.IO) {
                     try { app.opds.feed(url) to false }
                     catch (e: OpdsFailure) {
-                        if (e.kind != OpdsFailure.Kind.OFFLINE) throw e
-                        app.opds.feed(url, true) to true
+                        try { app.opds.feed(url, true) to true }
+                        catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Exception) { throw e }
                     }
                 }
                 val templates = withContext(Dispatchers.IO) {
@@ -323,13 +327,17 @@ internal class ReaderViewModel(application: Application) : AndroidViewModel(appl
                         response.body?.byteStream()?.use { Opds.searchTemplates(it, response.request.url.toString()) }
                     } }.getOrNull() ?: (null to null)
                 }
-                catalog.value = CatalogPage(feed, trail + (url to feed.title), issue = if (offline) "Няма връзка • запазена страница" else "",
+                catalog.value = CatalogPage(feed, trail + (url to feed.title), issue = if (offline) "Показваме последния запазен каталог." else "",
+                    browserUrl = if (offline && Opds.isChitanka(url)) "https://chitanka.info/" else null,
                     search = templates.first ?: old.search, suggestions = templates.second ?: feed.suggestion ?: old.suggestions)
             } catch (failure: OpdsFailure) {
-                catalog.value = old.copy(loading = false, issue = failure.message.orEmpty(),
-                    challenge = if (failure.kind == OpdsFailure.Kind.CHALLENGE) failure.url else "")
+                catalog.value = old.copy(loading = false, issue = catalogUnavailable(old),
+                    browserUrl = if (Opds.isChitanka(url)) "https://chitanka.info/" else null)
             } catch (failure: CancellationException) { throw failure }
-            catch (_: Exception) { catalog.value = old.copy(loading = false, issue = "Каталогът не може да бъде прочетен.") }
+            catch (_: Exception) {
+                catalog.value = old.copy(loading = false, issue = catalogUnavailable(old),
+                    browserUrl = if (Opds.isChitanka(url)) "https://chitanka.info/" else null)
+            }
         }
     }
 
@@ -338,19 +346,23 @@ internal class ReaderViewModel(application: Application) : AndroidViewModel(appl
         val link = page.feed?.next ?: return
         if (page.loading) return
         catalogJob = operation {
-            catalog.value = page.copy(loading = true)
+            catalog.value = page.copy(loading = true, issue = "", browserUrl = null)
             try {
                 val feed = withContext(Dispatchers.IO) { app.opds.feed(link) }
                 catalog.value = page.copy(feed = feed.copy(title = page.feed.title,
-                    entries = (page.feed.entries + feed.entries).distinctBy { it.id }), loading = false, issue = "")
+                    entries = (page.feed.entries + feed.entries).distinctBy { it.id }), loading = false, issue = "", browserUrl = null)
             } catch (failure: CancellationException) { throw failure }
             catch (failure: Exception) {
-                catalog.value = page.copy(loading = false, issue = failure.message.orEmpty(),
-                    challenge = (failure as? OpdsFailure)?.takeIf { it.kind == OpdsFailure.Kind.CHALLENGE }?.url.orEmpty())
+                catalog.value = page.copy(loading = false, issue = catalogUnavailable(page),
+                    browserUrl = if (Opds.isChitanka(link)) "https://chitanka.info/" else null)
                 catalogRetry = ::next
             }
         }
     }
+
+    private fun catalogUnavailable(page: CatalogPage) =
+        if (page.feed == null) "Каталогът е временно недостъпен."
+        else "Можете да продължите с вече заредените книги."
 
     fun backCatalog() {
         val trail = catalog.value.trail.dropLast(1)
@@ -388,12 +400,13 @@ internal class ReaderViewModel(application: Application) : AndroidViewModel(appl
         if (existing != null) { duplicate.value = existing; return@operation }
         val link = Opds.preferred(entry, prefs.value["format"].orEmpty()) ?: error("Няма поддържан формат за изтегляне.")
         val source = CatalogQueue.Source(link.url, entry.id, entry.title, entry.authors.joinToString { it.name }, entry.cover.orEmpty())
-        enqueue(source)
+        enqueue(source, Opds.bookPage(entry, link.url), alreadyRetried = false)
     }
 
-    private suspend fun enqueue(source: CatalogQueue.Source) {
-        catalogRequest = source
+    private suspend fun enqueue(source: CatalogQueue.Source, browserUrl: String?, alreadyRetried: Boolean) {
         val id = CatalogQueue.add(app, source)
+        downloadPrompt.value = null
+        downloadRetry = null
         download.value = id
         downloadJob?.cancel()
         downloadJob = viewModelScope.launch {
@@ -406,8 +419,8 @@ internal class ReaderViewModel(application: Application) : AndroidViewModel(appl
                     if (state.outputData.getBoolean("duplicate", false)) duplicate.value = book
                     else { selected.value = book.id; info.value = "Книгата е добавена и се подготвя." }
                 } else if (challenge != null) {
-                    catalog.update { it.copy(challenge = challenge, issue = "Каталогът изисква потвърждение.") }
-                    catalogRetry = { operation { catalogRequest?.let { enqueue(it) } } }
+                    downloadPrompt.value = CatalogDownloadPrompt(source.title, browserUrl, !alreadyRetried)
+                    if (!alreadyRetried) downloadRetry = { operation { enqueue(source, browserUrl, alreadyRetried = true) } }
                 } else if (state.state == WorkInfo.State.FAILED) {
                     error.value = state.outputData.getString("reason") ?: "Книгата не може да се изтегли."
                 }
@@ -417,10 +430,18 @@ internal class ReaderViewModel(application: Application) : AndroidViewModel(appl
     }
 
     fun cancelDownload() { download.value?.let { work.cancelWorkById(it) } }
-    fun retryCatalog() {
-        android.webkit.CookieManager.getInstance().flush()
-        catalog.update { it.copy(challenge = "") }
-        catalogRetry?.invoke()
+    fun retryCatalog() { catalogRetry?.invoke() }
+
+    fun retryCatalogDownload() {
+        val retry = downloadRetry ?: return
+        downloadRetry = null
+        downloadPrompt.value = null
+        retry()
+    }
+
+    fun dismissCatalogDownloadPrompt() {
+        downloadRetry = null
+        downloadPrompt.value = null
     }
 
     fun operation(action: suspend () -> Unit): Job = viewModelScope.launch {

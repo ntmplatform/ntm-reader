@@ -151,6 +151,24 @@ internal object Opds {
     fun query(template: String, query: String) =
         template.replace("{searchTerms}", URLEncoder.encode(query, "UTF-8"))
 
+    fun isChitanka(url: String): Boolean {
+        val host = runCatching { URI(url).host?.lowercase() }.getOrNull()
+        return host == "chitanka.info" || host?.endsWith(".chitanka.info") == true
+    }
+
+    private val chitankaFilePath = Regex("(/(?:book|text)/[0-9]+)(?:\\.(?:epub|fb2\\.zip|txt\\.zip))?")
+
+    fun bookPage(entry: Entry, downloadUrl: String): String? {
+        if (isChitanka(downloadUrl)) {
+            val path = URI(downloadUrl).path.orEmpty()
+            val page = chitankaFilePath.matchEntire(path)?.groupValues?.get(1)
+            if (page != null) return "https://chitanka.info$page"
+        }
+        return entry.links.firstOrNull {
+            it.rel == "alternate" && it.type.startsWith("text/html") && it.url.startsWith("https://")
+        }?.url
+    }
+
     fun format(link: Link): String? {
         val path = URI(link.url).path.lowercase()
         return when {
@@ -169,8 +187,8 @@ internal object Opds {
     fun retryAfter(header: String?, attempts: Int, now: Long = System.currentTimeMillis()): Long {
         val seconds = header?.toLongOrNull() ?: runCatching {
             (ZonedDateTime.parse(header, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() - now) / 1000
-        }.getOrNull() ?: (60L shl attempts.coerceIn(0, 4))
-        return seconds.coerceIn(1, 900)
+        }.getOrNull() ?: (60L shl attempts.coerceIn(0, 4)).coerceAtMost(900)
+        return seconds.coerceIn(1, (Long.MAX_VALUE - now) / 1000)
     }
 
     fun validDownload(url: String, contentType: String, prefix: ByteArray): Boolean {
@@ -205,14 +223,24 @@ internal class OpdsClient(
 ) {
     private val lock = Mutex()
     private var lastDownload = 0L
+    private val waitUntil = mutableMapOf<String, Long>()
     val client = OkHttpClient.Builder().cache(Cache(directory, 32L * 1024 * 1024))
         .cookieJar(cookies).connectTimeout(15, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS)
         .addNetworkInterceptor { chain ->
             val response = chain.proceed(chain.request())
-            if (response.isSuccessful && response.header("Content-Type").orEmpty().contains("xml")) {
+            val mislabeledFeed = response.isSuccessful && isCatalogXml(response)
+            if (response.isSuccessful && (response.header("Content-Type").orEmpty().contains("xml") || mislabeledFeed) &&
+                response.header("cf-mitigated") != "challenge" && chain.request().header("Cache-Control") != "no-store") {
                 response.newBuilder().header("Cache-Control", "public, max-age=3600").build()
             } else response
         }.build()
+
+    private fun isCatalogXml(response: Response): Boolean {
+        if (!Opds.isChitanka(response.request.url.toString()) || !response.request.url.encodedPath.endsWith(".opds")) return false
+        val content = response.peekBody(1024).string().trimStart('\uFEFF', ' ', '\r', '\n', '\t')
+        return (if (content.startsWith("<?xml")) content.substringAfter("?>").trimStart() else content)
+            .let { it.startsWith("<feed ") || it.startsWith("<feed>") }
+    }
 
     suspend fun feed(url: String, cached: Boolean = false): Opds.Feed =
         get(url, cached = cached) { response ->
@@ -222,6 +250,12 @@ internal class OpdsClient(
 
     suspend fun <T> get(url: String, attempts: Int = 0, cached: Boolean = false, download: Boolean = false,
                        range: Long? = null, ifRange: String? = null, block: (Response) -> T): T = lock.withLock {
+        val host = URI(url).host
+        if (!cached) {
+            val remaining = (waitUntil[host] ?: 0L) - now()
+            if (remaining > 0) throw OpdsFailure(OpdsFailure.Kind.RATE_LIMIT, url, (remaining + 999) / 1000)
+            waitUntil.remove(host)
+        }
         if (download) {
             delay((lastDownload + 2000L - now()).coerceAtLeast(0))
             lastDownload = now()
@@ -236,14 +270,19 @@ internal class OpdsClient(
             if (!download) call.timeout().timeout(15, TimeUnit.SECONDS)
             call.execute().use { response ->
                 val type = response.header("Content-Type").orEmpty()
-                if (response.code in setOf(403, 503) && (response.header("cf-mitigated") == "challenge" ||
-                        type.contains("html") && response.peekBody(8192).string().contains("cf-chl", true))) {
+                if (response.header("cf-mitigated") == "challenge" || response.code in setOf(403, 503) &&
+                        type.contains("html") && response.peekBody(8192).string().contains("cf-chl", true)) {
                     throw OpdsFailure(OpdsFailure.Kind.CHALLENGE, response.request.url.toString())
                 }
                 // Chitanka answers a search without hits with 404 and an empty Atom feed: that is "no results", not an error.
                 val emptyFeed = response.code == 404 && !download && type.contains("xml")
                 if (!response.isSuccessful && !emptyFeed) throw when (response.code) {
-                    429, 503 -> OpdsFailure(OpdsFailure.Kind.RATE_LIMIT, url, Opds.retryAfter(response.header("Retry-After"), attempts))
+                    429, 503 -> {
+                        val time = now()
+                        val seconds = Opds.retryAfter(response.header("Retry-After"), attempts, time)
+                        waitUntil[host] = time + seconds * 1000
+                        OpdsFailure(OpdsFailure.Kind.RATE_LIMIT, url, seconds)
+                    }
                     504 -> OpdsFailure(OpdsFailure.Kind.OFFLINE, url)
                     else -> OpdsFailure(OpdsFailure.Kind.INVALID, url)
                 }

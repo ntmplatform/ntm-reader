@@ -33,14 +33,16 @@ internal object CatalogQueue {
     suspend fun add(context: Context, source: Source): UUID = lock.withLock {
         val manager = WorkManager.getInstance(context)
         val current = manager.getWorkInfosByTagFlow(TAG).first().filter { !it.state.isFinished }
+        val tag = urnTag(source.id)
+        current.firstOrNull { tag in it.tags }?.let { return@withLock it.id }
         require(current.size < 10) { "Опашката вече съдържа 10 книги." }
         val download = OneTimeWorkRequestBuilder<CatalogDownloadWorker>().addTag(TAG)
-            .addTag(urnTag(source.id)).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+            .addTag(tag).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInputData(workDataOf("url" to source.url, "urn" to source.id, "title" to source.title,
                 "author" to source.author, "cover" to source.cover)).build()
-        manager.enqueueUniqueWork(urnTag(source.id), ExistingWorkPolicy.KEEP, download).await()
-        manager.getWorkInfosForUniqueWorkFlow(urnTag(source.id)).first().firstOrNull { !it.state.isFinished }?.id ?: download.id
+        manager.enqueueUniqueWork(tag, ExistingWorkPolicy.KEEP, download).await()
+        manager.getWorkInfosForUniqueWorkFlow(tag).first().firstOrNull { !it.state.isFinished }?.id ?: download.id
     }
 
     fun urnTag(urn: String): String = "catalog:" + MessageDigest.getInstance("SHA-256")
