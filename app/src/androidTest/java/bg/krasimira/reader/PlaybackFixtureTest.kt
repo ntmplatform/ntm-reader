@@ -42,12 +42,15 @@ class PlaybackFixtureTest {
                 appendLine()
             }
         }
+        val extracted = BookExtraction.fromPlain(text)
         val file = app.library.textFile(id)
         check(app.library.dao.get(id) == null && file.parentFile!!.mkdirs())
-        file.writeText(text)
+        file.writeText(extracted.text)
         val book = Book(id, "QA $id", "$id.txt", id, file.absolutePath, "txt",
-            extraction = "READY", characters = text.length, engine = engine, voice = voice)
+            extraction = "READY", characters = extracted.text.length,
+            chapters = LibraryRepository.encodeChapters(extracted.chapters),
+            engine = engine, voice = voice)
         app.library.dao.insert(book)
-        check(app.library.dao.get(id) == book && file.readText() == text)
+        check(app.library.dao.get(id) == book && file.readText() == extracted.text)
     }
 }
