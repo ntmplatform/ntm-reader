@@ -48,7 +48,7 @@ class GlasBgGoldenTest {
     fun stressModelInputsMatchReferenceForNormalizedFixtureText() {
         val fixed = resources("bgmtts/fixed-stress.tsv").lineSequence().filter(String::isNotBlank)
             .associate { line -> line.substringBefore('\t') to line.substringAfter('\t').toInt() }
-        val model = GlasBgStress(resources("bgmtts/vocab.txt"), fixed)
+        val model = GlasBgStress(resources("bgmtts/vocab.txt").lines().joinToString("\r\n"), fixed)
         val cases = Json.parseToJsonElement(resources("golden/golden_frontend.json")).jsonObject
             .getValue("cases").jsonArray
         for (case in cases) {

@@ -3,7 +3,7 @@ package bg.krasimira.reader
 import java.text.Normalizer
 
 internal class GlasBgStress(vocabulary: String, private val fixedStress: Map<String, Int>) {
-    private val vocabulary = vocabulary.split('\n').withIndex().associate { it.value to it.index }
+    private val vocabulary = vocabulary.lines().withIndex().associate { it.value to it.index }
     private val wordPattern = Regex("[а-яА-ЯѝЍѐЀ\u0300\u0301]+")
     private val segmentSeparator = Regex("(?<=[.!?…])\\s+|\\n")
     private val alphabet = "абвгдежзийклмнопрстуфхцчшщъьюя"

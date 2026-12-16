@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -46,7 +47,8 @@ class PlaybackService : MediaSessionService() {
     private var voice = ""
     private var prefs = emptyMap<String, String>()
     private var ready = mutableMapOf<Int, AudioChunk>()
-    private var prefetch: Job? = null
+    private val prefetch = PlaybackPrefetch(scope)
+    private var queueIssue = ""
     private var load: Job? = null
     private var fade: Long? = null
     private var timerShown = -1L
@@ -65,8 +67,11 @@ class PlaybackService : MediaSessionService() {
         val intent = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, player).setSessionActivity(intent).build()
+        // In-app startService commands do not bind a MediaController. Register for Media3 foreground handling.
+        addSession(session)
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                Log.d("NTMPlayback", "playing=$isPlaying chunk=${index()} state=${player.playbackState}")
                 publish()
                 if (!isPlaying && !seeking) scope.launch { save() }
             }
@@ -99,6 +104,7 @@ class PlaybackService : MediaSessionService() {
                 publish()
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                Log.w("NTMPlayback", "player error=${error.errorCode} chunk=${index()}")
                 issue = "Аудиото не може да бъде възпроизведено."
                 publish()
             }
@@ -146,8 +152,11 @@ class PlaybackService : MediaSessionService() {
                                     "skip" -> seekAbsolute(absolute() + intent.getLongExtra("value", 0))
                                     "voice" -> book?.id?.let { save(); open(it, changed = true) }
                                 }
-                            } catch (e: CancellationException) { throw e }
-                            catch (e: Exception) {
+                            } catch (e: Exception) {
+                                // A nested voice lookup timeout must not leave the UI pending.
+                                currentCoroutineContext().ensureActive()
+                                if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                                Log.w("NTMPlayback", "command=$action failure=${e.javaClass.simpleName}")
                                 pending = false; seeking = false
                                 issue = e.message ?: "Неуспешно възпроизвеждане."
                                 publish()
@@ -156,7 +165,11 @@ class PlaybackService : MediaSessionService() {
                     }
                 }
                 "pause" -> { player.pause(); scope.launch { save() } }
-                "play" -> if (player.mediaItemCount > 0) player.play()
+                "play" -> if (player.mediaItemCount > 0) {
+                    player.play()
+                    // Play alone cannot restart a non-final exhausted playlist.
+                    if (queueIssue.isNotEmpty() || player.playbackState == Player.STATE_ENDED) queueMore()
+                }
                 "stop" -> {
                     load?.cancel()
                     scope.launch { commandMutex.withLock { save(); stopReader() } }
@@ -188,10 +201,11 @@ class PlaybackService : MediaSessionService() {
         if (id.isBlank()) return
         val resume = if (changed) state.value.charOffset else null
         if (!changed) save()
-        prefetch?.cancelAndJoin()
+        prefetch.cancelAndJoin()
         seeking = true
         pending = true
         issue = ""
+        queueIssue = ""
         ending = false
         player.pause()
         player.clearMediaItems()
@@ -271,6 +285,7 @@ class PlaybackService : MediaSessionService() {
     private suspend fun place(index: Int, offset: Long, resume: Boolean, character: Int? = null) {
         seeking = true
         pending = true
+        queueIssue = ""
         player.pause()
         publish()
         val chunk = render(index)
@@ -286,17 +301,20 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun queueMore() {
-        if (seeking || spans.isEmpty() || prefetch?.isActive == true || player.mediaItemCount == 0) return
-        prefetch = scope.launch {
+        if (seeking || ending || spans.isEmpty() || player.mediaItemCount == 0) return
+        prefetch.request {
             try {
                 var next = (player.getMediaItemAt(player.mediaItemCount - 1).mediaId.toIntOrNull() ?: index()) + 1
+                val first = next
                 val count = prefs["prefetch"]?.toIntOrNull()?.coerceIn(1, 15) ?: 5
                 while (next < spans.size && next <= index() + maxOf(count, 5).coerceAtMost(35) ||
                     next < spans.size && next <= index() + 35 && timeline.prefix(next) - absolute() < 120000) {
                     val audio = render(next)
                     val waiting = player.playbackState == Player.STATE_ENDED
                     player.addMediaItem(media(next, audio.file))
+                    queueIssue = ""
                     if (waiting) {
+                        Log.i("NTMPlayback", "refilled chunk=$next playWhenReady=${player.playWhenReady}")
                         val playing = player.playWhenReady
                         player.seekTo(player.mediaItemCount - 1, 0)
                         player.prepare()
@@ -305,6 +323,7 @@ class PlaybackService : MediaSessionService() {
                     next++
                     publish()
                 }
+                if (next == first) return@request
                 val protected = (0 until player.mediaItemCount).mapNotNull { item ->
                     val id = player.getMediaItemAt(item).mediaId.toIntOrNull()
                     ready[id]?.file
@@ -312,7 +331,8 @@ class PlaybackService : MediaSessionService() {
                 withContext(Dispatchers.IO) { app.cache.trim(prefs["cacheMb"]?.toIntOrNull() ?: 1024, protected) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                issue = e.message ?: "Следващият откъс не може да се подготви."
+                Log.w("NTMPlayback", "queue failure=${e.javaClass.simpleName} chunk=${index()} state=${player.playbackState}")
+                queueIssue = e.message ?: "Следващият откъс не може да се подготви."
                 publish()
             }
         }
@@ -332,7 +352,7 @@ class PlaybackService : MediaSessionService() {
     private suspend fun seek(target: Int, offset: Long) {
         val items = (0 until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).mediaId == target.toString() }
         if (items == null) {
-            prefetch?.cancelAndJoin()
+            prefetch.cancelAndJoin()
             place(target, offset, player.playWhenReady)
         } else {
             player.seekTo(items, offset.coerceAtMost(timeline.duration(target) - 1))
@@ -358,11 +378,11 @@ class PlaybackService : MediaSessionService() {
         val current = book ?: return
         state.value = ReaderState(current.id, current.title, text, player.mediaItemCount > 0, player.isPlaying,
             pending, absolute(), timeline.total(), charOffset(), player.playbackParameters.speed,
-            fade?.minus(SystemClock.elapsedRealtime())?.coerceAtLeast(0) ?: 0, issue)
+            fade?.minus(SystemClock.elapsedRealtime())?.coerceAtLeast(0) ?: 0, queueIssue.ifEmpty { issue })
     }
 
     private suspend fun stopReader() {
-        prefetch?.cancelAndJoin()
+        prefetch.cancelAndJoin()
         seeking = true
         player.stop()
         player.clearMediaItems()

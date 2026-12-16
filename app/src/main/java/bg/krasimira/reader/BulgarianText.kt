@@ -21,10 +21,10 @@ internal fun Regex.allMatches(input: CharSequence, group: Int = 0): List<Pair<In
 internal object BulgarianText {
     private val boundary = Regex("""[.!?…]+[»”“"]*\s+(?=[\p{Lu}„"“«—–-])""")
     private val abbreviation = Regex(
-        """\b(?:г|гр|ул|бул|т\.е|т\.н|напр|др|с|проф|д-р|инж|стр|вж|чл|ал|т|млн|млрд|хил|лв|ок|в|бел\.\s*ред)\.$""",
+        """(?<![\p{L}\p{M}\p{N}_])(?:г|гр|ул|бул|т\.е|т\.н|напр|др|с|проф|д-р|инж|стр|вж|чл|ал|т|млн|млрд|хил|лв|ок|в|бел\.\s*ред)\.$""",
         RegexOption.IGNORE_CASE,
     )
-    private val initial = Regex("""\b[\p{Lu}]\.$""")
+    private val initial = Regex("""(?<![\p{L}\p{M}\p{N}_])[\p{Lu}]\.$""")
     private val paragraphBreak = Regex("""\n[\p{Zs}\t]*\n(?:[\p{Zs}\t]*\n)*""")
 
     fun decode(bytes: ByteArray): DecodedText {

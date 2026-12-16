@@ -427,3 +427,18 @@ D IMPLEMENTED, NOT VERIFIED on device. Candidate local changes to PlaybackServic
 
 [2026-12-16T12:46:29+02:00] Codex / Windows / Xiaomi M2101K6G Android 13 / fix/android-playback-20261216 @ 7a578d5
 B TESTED gradlew.bat --max-workers=3 assembleDebug assembleDebugAndroidTest successful in 160 s. Debug 1.2 (3) SHA256 be7c996dcde720ad92fc611867a9217faf166ad4149a41c7abef7d063f14902d. C BLOCKED 12:45:56 adb install INSTALL_FAILED_USER_RESTRICTED. See PLAYBACK_DIAGNOSTICS/QA/20261216-124533-bg-install/events.jsonl. Await MIUI confirmation before retry.
+
+[2026-12-16T12:48:19+02:00] Codex / Windows / Xiaomi M2101K6G Android 13 / fix/android-playback-20261216 @ f3656a5
+C IN PROGRESS. 12:47:32–12:48:08 adb install successful. Installed SHA256 matches baseline, debug certificate 20888419dda576ea5763406761c3b4415bd9d13f08fa38068849a994320f5d59. Logs PLAYBACK_DIAGNOSTICS/QA/*-install/events.jsonl. Next recovery and locked playback.
+
+[2026-12-16T12:48:19+02:00] Codex / Windows / Xiaomi M2101K6G Android 13 / fix/android-playback-20261216 @ f3656a5
+GitHub push verified f3656a59999cc92ff0639d67569b291369a42d95 on origin/fix/android-playback-20261216.
+
+[2026-12-16T12:49:33+02:00] Codex / Windows / Xiaomi M2101K6G Android 13 / fix/android-playback-20261216 @ f3656a5
+C FAIL initial am instrument PlaybackRecoveryDeviceTest at 12:48. Missing [CLS] in GlasBgStress.tokenize, before fault injection. QA/*-recovery/events.jsonl. D gradlew.bat assembleDebug assembleDebugAndroidTest testDebugUnitTest --continue built candidates but 4 unit failures each (*-fixed.log). Windows worktree changed vocabulary LF to CRLF. Rebuilding unmodified baseline with core.autocrlf=false in lf-* and testing lines() and explicit Unicode boundaries for JDK 21 in candidates. This startup failure does not establish a five-minute cause.
+
+[2026-12-16T12:54:00+02:00] Codex / Windows / Xiaomi M2101K6G Android 13 / fix/android-playback-20261216 @ f3656a5
+C FAIL using Glas BG woman on LF baseline from 12:50 to 12:53. adb shell am instrument -w PlaybackRecoveryDeviceTest with manual foreground activity launch. Injected cache write failure blocked at 1660ms, char 15. Play failed to advance within 15s after repair. See QA/*-recovery/events.jsonl under PLAYBACK_DIAGNOSTICS. Earlier smoke runs with other engines excluded per owner. All further listening uses only Glas BG. D IMPLEMENTED. Explicit MediaSessionService.addSession for app commands, coalesce queue refills, handle nested timeout and retry failed queue on Play. CRLF vocabulary support, Unicode initials and abbreviations. LF baseline had JDK21 word boundary and ONNX runtime failures. Candidate uses local Microsoft runtime DLL on process PATH. Build command gradlew.bat --max-workers=3 assembleDebug assembleDebugAndroidTest testDebugUnitTest --continue. Next compare FGS and long playback on hardware.
+
+[2026-12-16T12:54:00+02:00] Codex / Windows / Xiaomi M2101K6G Android 13 / fix/android-playback-20261216 @ f3656a5
+Baseline 1.2 eeefebf36c049fdd73ef4a3d4b248f18bef80c1c7ff49ea619d58fa766a6a0b7. 12:51 candidate 77e5c528b3e8e997be917f670ca52baa03bf5e0f1a4c10613f0b64d5cd3c7a5c 37/37 PASS bg-candidate.log. QA/20261216-125335-bg-test started.
