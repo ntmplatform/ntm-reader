@@ -146,6 +146,11 @@ internal class ReaderViewModel(application: Application) : AndroidViewModel(appl
     fun player(action: String, id: String = "", value: Long = 0, speed: Float = 1f) =
         PlaybackService.command(app, action, id, value, speed)
 
+    fun resumeFromTimer(event: SleepResume, minutes: Long) {
+        selected.value = event.bookId
+        PlaybackService.resume(app, event, minutes)
+    }
+
     fun remove(ids: Set<String>) = operation {
         if (playback.value.bookId in ids && playback.value.active) {
             player("stop")

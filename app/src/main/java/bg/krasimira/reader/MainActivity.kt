@@ -27,6 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import bg.krasimira.reader.ui.*
 import bg.krasimira.reader.ui.theme.LyraTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
     private val reader: ReaderViewModel by viewModels()
@@ -87,6 +91,8 @@ private fun ReaderHome(model: ReaderViewModel, prefs: Map<String, String>, syste
     var defaultVoice by remember { mutableStateOf(false) }
     var remove by remember { mutableStateOf(emptySet<String>()) }
     var selection by remember { mutableStateOf(emptySet<String>()) }
+    var sleepResume by remember { mutableStateOf<SleepResume?>(null) }
+    var sleepTimerPrompt by remember { mutableStateOf(false) }
     val snacks = remember { SnackbarHostState() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var askedNotifications by rememberSaveable { mutableStateOf(false) }
@@ -128,6 +134,13 @@ private fun ReaderHome(model: ReaderViewModel, prefs: Map<String, String>, syste
     }
     fun play(target: Book) { notifications(); model.open(target, play = true) }
 
+    fun resumeFromTimer(event: SleepResume, minutes: Long) {
+        sleepResume = null
+        sleepTimerPrompt = false
+        notifications()
+        model.resumeFromTimer(event, minutes)
+    }
+
     LaunchedEffect(info) {
         if (info.isNotBlank()) { snacks.showSnackbar(info); model.info.value = "" }
     }
@@ -137,6 +150,12 @@ private fun ReaderHome(model: ReaderViewModel, prefs: Map<String, String>, syste
             model.root(prefs["catalogs"]?.lineSequence()?.firstOrNull { it.startsWith("https://") } ?: Opds.ROOT)
     }
     LaunchedEffect(activeId) { if (activeId == null) readAlong = false }
+    LaunchedEffect(Unit) {
+        val event = withContext(Dispatchers.IO) { model.app.sleepResume.load() } ?: return@LaunchedEffect
+        val found = withTimeoutOrNull(10_000) { model.books.first { list -> list.any { it.id == event.bookId } } }
+        if (found == null) withContext(Dispatchers.IO) { model.app.sleepResume.clear() }
+        else if (!playing.active) sleepResume = event
+    }
     BackHandler(book != null || about || selection.isNotEmpty() || tab != 0) {
         when {
             readAlong -> readAlong = false
@@ -216,6 +235,31 @@ private fun ReaderHome(model: ReaderViewModel, prefs: Map<String, String>, syste
             title = { Text("Изтрий от приложението?") }, text = { Text("Оригиналният файл в телефона остава.") },
             confirmButton = { TextButton(onClick = { model.remove(remove); selection = selection - remove; remove = emptySet() }) { Text("Изтрий") } },
             dismissButton = { TextButton(onClick = { remove = emptySet() }) { Text("Отказ") } })
+        sleepResume?.let { event ->
+            val resumeBook = books.firstOrNull { it.id == event.bookId }
+            if (resumeBook != null && !sleepTimerPrompt) AlertDialog(onDismissRequest = { sleepResume = null },
+                title = { Text("Продължи слушането?") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Таймерът спря „${resumeBook.title}“. Откъде да продължа?")
+                        TextButton(onClick = { resumeFromTimer(event, 5) }) { Text("Върни 5 минути назад") }
+                        TextButton(onClick = { resumeFromTimer(event, 10) }) { Text("Върни 10 минути назад") }
+                        TextButton(onClick = { resumeFromTimer(event, 15) }) { Text("Върни 15 минути назад") }
+                        TextButton(onClick = { sleepTimerPrompt = true; notifications(); model.resumeFromTimer(event, 0) }) { Text("Настрой нов таймер") }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { resumeFromTimer(event, 0) }) { Text("Продължи от същото място") } },
+                dismissButton = { TextButton(onClick = { sleepResume = null }) { Text("Затвори") } })
+        }
+        if (sleepTimerPrompt) sleepResume?.let { event ->
+            TimerSheet(playing.active && playing.bookId == event.bookId, playing.timerMs,
+                onTimer = { minutes ->
+                    model.player("timer", value = minutes)
+                    if (minutes > 0) { sleepResume = null; sleepTimerPrompt = false }
+                },
+                onExtend = { model.player("extend") },
+                onDismiss = { sleepTimerPrompt = false })
+        }
         voiceFor?.let { current ->
             LyraTheme(prefs["theme"]) {
                 VoiceSheet(model, "Глас за „${current.title}“", current.engine.ifBlank { prefs["engine"] ?: "bgmtts" },

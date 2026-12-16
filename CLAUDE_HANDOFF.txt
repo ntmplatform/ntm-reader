@@ -475,3 +475,25 @@ RECOVERY PASS: run 20261216-171046-bg-recovery, PlaybackRecoveryDeviceTest OK (1
 
 [2026-12-16T17:48:50+02:00] Codex / Windows / Xiaomi M2101K6G Android 13 / fix/android-playback-20261216 @ 5fea128
 QA FINAL: Glas BG 30min screen-locked PASS (QA/20261216-155853-bg-test: 364/364 active samples, charOffset 0->24905 chunk278, maxSaveGap 5s, FGS startForegroundCount=1 + media notification id1001, WAV -24dBFS, clean pause; continuous at 5/10/15/20/25/30 min). Recovery PASS (QA/20261216-171046-bg-recovery: blocked queue refilled, resumed). EN edge en-US-AriaNeural 15min screen-locked PASS (QA/20261216-173047-bg-test: 915s, 184/184 active, charOffset 0->11617 chunk134, WAV -22dBFS, no fallback). Media-session pause/resume verified; speaker volume restored to 100/150 for audible spot-check, then paused. Pre-fix baseline: idle service stop at 81s (QA/20261216-133252-bg-test). Unit tests 37/37. Battery/unplugged Doze NOT TESTED (device on AC). Human sound confirmation still pending.
+
+[2026-12-16 21:42 Europe/Sofia] agent=main codex (orchestrator); task SR sleep-timer resume feature; env=Windows host + Xiaomi M2101K6G Android 13
+- status: IN PROGRESS. Subagents started: developer (Kierkegaard) implements feature+unit tests in both repos; tester (Ramanujan) builds independent matrix/procedures/qa scripts. Orchestrator keeps diaries, phone lock, builds/installs, versions, merges.
+- git: main==origin/main at abe343b (bg) / c6e929a (intl); trees clean; local core.filemode=false; untracked APK-INSTALL-README.txt preserved, not committed.
+- signing evidence: previous fix APKs and installed apps use Android Debug certificate (SHA-256 20888419dda576ea5763406761c3b4415bd9d13f08fa38068849a994320f5d59); upload keystore absent on host; new APKs will be debug-signed, release-upload signing not verified.
+- orchestration state: PLAYBACK_DIAGNOSTICS/SLEEP_RESUME/TASKS.md, STATUS.md, phone.lock (FREE), qa/, evidence/.
+- next: review developer diff; build+install both (update, data preserved); tester runs scenarios 1-5 + existing playback/position tests under exclusive phone lock; only then version bump, merge to main, push, final APKs from merged code.
+
+[2026-12-16 21:46 Europe/Sofia] agent=main codex (orchestrator); task SR; status: IN PROGRESS (SR5 prep done).
+- build env verified: gradlew.bat -I ..\qa.gradle help OK in worktree PLAYBACK_DIAGNOSTICS/bg (Gradle 9.6.1, JDK 21, ANDROID_HOME=PLAYBACK_DIAGNOSTICS/sdk). Builds will run in worktrees bg/intl detached at feature/merged commits; debug-signed; update install preserves data.
+- next: developer diff review, then build+install, then tester phone scenarios under SLEEP_RESUME/phone.lock.
+
+[2026-12-16 21:51 Europe/Sofia] agent=main codex (orchestrator); task SR; SR4 TESTED-prep DONE by tester subagent (Ramanujan).
+- deliverables: PLAYBACK_DIAGNOSTICS/SLEEP_RESUME/qa/{MATRIX.md,PROCEDURE.md,qaadb.py,monitor_sr.py,phoneui_sr.py,sleep_resume.py,fixture_text.py,selectors.json}; independent matrix S1-S5 per app with PASS/FAIL/BLOCKED evidence criteria; lock protocol; no phone operations yet.
+- next: developer diff review; checkpoint commit to feature branch; build+install (SR5); tester runs under lock (SR6/SR7).
+
+[2026-12-16 22:07 Europe/Sofia] agent=main codex (orchestrator); task SR; SR2/SR3 IMPLEMENTED+TESTED (developer subagent Kierkegaard), orchestrator diff review DONE.
+- BG: new SleepResume.kt + SleepResumeTest.kt (7/7); modified Library/MainActivity/PlaybackMath/PlaybackService/ReaderViewModel. Prefs file krasimira_sleep key event, commit(); record only at timer expiry between save() and stopReader(); cleared on open/play/pause/stop and on successful resume choice; dismiss keeps event; missing book clears after <=10s. Dialog: 5/10/15 rewind, new timer (exact resume + TimerSheet; cancel re-offers), continue exact. Rewind via SleepTimer.rewind = timeline.locate(max(0, pos-min*60000)) -> cross-chapter + clamp.
+- Intl: mirror + 46 strings.xml (7 keys each, parity machine-checked by InternationalTest 12/12).
+- unit: BG 44/44 on rerun (one intermittent GlasBgModelTest.referenceAudioMatchesSampleCountAndEnergy 54960 vs 54720 observed once; clean main worktree sr-base-bg full 37/37 PASS and isolated/pair runs PASS -> not a deterministic regression; documented as flaky golden-audio observation). Intl 55/55.
+- TTS rewind approximation: measured chunks exact; unmeasured estimated ~14 chars/s (same as seekbar); BG ~13.7 chars/s (~2% over), EN kokoro ~10.7 chars/s (up to ~30% for fully unmeasured books). Exact continue uses saved chunk/offset (no -2s overlap).
+- next: checkpoint commit on feature/sleep-timer-resume-20261216 + push; build+install in worktrees bg/intl (SR5); tester SR6/SR7 under lock.

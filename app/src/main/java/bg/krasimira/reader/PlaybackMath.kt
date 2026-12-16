@@ -35,4 +35,6 @@ internal object SleepTimer {
     const val FADE_MS = 10000L
     fun extend(deadline: Long?, now: Long) = maxOf(deadline ?: now, now) + 300000L
     fun volume(remaining: Long) = (remaining.toFloat() / FADE_MS).coerceIn(0f, 1f)
+    fun rewind(timeline: PlaybackTimeline, positionMs: Long, minutes: Int): Pair<Int, Long> =
+        timeline.locate((positionMs - minutes * 60000L).coerceAtLeast(0))
 }

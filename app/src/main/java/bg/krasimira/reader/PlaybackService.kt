@@ -123,6 +123,7 @@ class PlaybackService : MediaSessionService() {
                     if (remaining <= 0) {
                         fade = null
                         save()
+                        recordTimerStop()
                         stopReader()
                     }
                 }
@@ -140,13 +141,18 @@ class PlaybackService : MediaSessionService() {
         if (intent?.action?.startsWith(PREFIX) == true) {
             val action = intent.action!!.removePrefix(PREFIX)
             when (action) {
-                "open", "seek", "jump", "skip", "voice" -> {
+                "open", "seek", "jump", "skip", "voice", "resume" -> {
                     load?.cancel()
                     load = scope.launch {
                         commandMutex.withLock {
                             try {
                                 when (action) {
-                                    "open" -> open(intent.getStringExtra("book").orEmpty(), requested = intent.getLongExtra("value", 0).takeIf { it > 0 }?.toInt())
+                                    "open" -> {
+                                        app.sleepResume.clear()
+                                        open(intent.getStringExtra("book").orEmpty(), requested = intent.getLongExtra("value", 0).takeIf { it > 0 }?.toInt())
+                                    }
+                                    "resume" -> resumeAfterTimer(intent.getStringExtra("book").orEmpty(),
+                                        intent.getLongExtra("value", 0), intent.getIntExtra("chunk", -1), intent.getLongExtra("offset", -1))
                                     "seek" -> seekAbsolute(intent.getLongExtra("value", 0))
                                     "jump" -> seekChar(intent.getLongExtra("value", 0).toInt())
                                     "skip" -> seekAbsolute(absolute() + intent.getLongExtra("value", 0))
@@ -164,13 +170,17 @@ class PlaybackService : MediaSessionService() {
                         }
                     }
                 }
-                "pause" -> { player.pause(); scope.launch { save() } }
-                "play" -> if (player.mediaItemCount > 0) {
-                    player.play()
-                    // Play alone cannot restart a non-final exhausted playlist.
-                    if (queueIssue.isNotEmpty() || player.playbackState == Player.STATE_ENDED) queueMore()
+                "pause" -> { app.sleepResume.clear(); player.pause(); scope.launch { save() } }
+                "play" -> {
+                    app.sleepResume.clear()
+                    if (player.mediaItemCount > 0) {
+                        player.play()
+                        // Play alone cannot restart a non-final exhausted playlist.
+                        if (queueIssue.isNotEmpty() || player.playbackState == Player.STATE_ENDED) queueMore()
+                    }
                 }
                 "stop" -> {
+                    app.sleepResume.clear()
                     load?.cancel()
                     scope.launch { commandMutex.withLock { save(); stopReader() } }
                 }
@@ -197,7 +207,7 @@ class PlaybackService : MediaSessionService() {
         return result
     }
 
-    private suspend fun open(id: String, changed: Boolean = false, requested: Int? = null) {
+    private suspend fun open(id: String, changed: Boolean = false, requested: Int? = null, exact: Pair<Int, Long>? = null) {
         if (id.isBlank()) return
         val resume = if (changed) state.value.charOffset else null
         if (!changed) save()
@@ -238,7 +248,7 @@ class PlaybackService : MediaSessionService() {
             prefs["speed"]?.toFloatOrNull()?.coerceIn(.75f, 2f) ?: picked.speed else picked.speed
         player.setPlaybackSpeed(speed)
         if (speed != picked.speed) app.library.dao.voice(id, selection, voice, speed)
-        try { place(target, position, true, sentenceStart ?: requested) }
+        try { place(exact?.first ?: target, exact?.second ?: position, true, sentenceStart ?: requested) }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             if (selection != "bgmtts") throw e
@@ -343,6 +353,16 @@ class PlaybackService : MediaSessionService() {
         val (index, time) = timeline.locate(value)
         seek(index, time)
     }
+
+    private suspend fun resumeAfterTimer(id: String, minutes: Long, chunk: Int, offset: Long) {
+        app.sleepResume.clear()
+        val exact = if (chunk >= 0 && offset >= 0) chunk to offset else null
+        open(id, exact = exact)
+        if (minutes > 0 && spans.isNotEmpty()) {
+            val (target, time) = SleepTimer.rewind(timeline, absolute(), minutes.toInt())
+            seek(target, time)
+        }
+    }
     private suspend fun seekChar(value: Int) {
         if (spans.isEmpty()) return
         val (i, time) = timeline.fromChar(value)
@@ -372,6 +392,13 @@ class PlaybackService : MediaSessionService() {
         val index = index().coerceIn(spans.indices)
         app.library.dao.position(current.id, charOffset(), index, player.currentPosition,
             timeline.total(), "LISTENING", System.currentTimeMillis())
+    }
+
+    private fun recordTimerStop() {
+        val current = book ?: return
+        if (spans.isEmpty() || player.mediaItemCount == 0) return
+        app.sleepResume.save(SleepResume(current.id, charOffset(), index().coerceIn(spans.indices),
+            player.currentPosition, absolute(), timeline.total(), System.currentTimeMillis()))
     }
 
     private fun publish() {
@@ -427,6 +454,12 @@ class PlaybackService : MediaSessionService() {
         internal fun command(context: Context, action: String, book: String = "", value: Long = 0, speed: Float = 1f) {
             context.startService(Intent(context, PlaybackService::class.java).setAction(PREFIX + action)
                 .putExtra("book", book).putExtra("value", value).putExtra("speed", speed))
+        }
+
+        internal fun resume(context: Context, event: SleepResume, minutes: Long) {
+            context.startService(Intent(context, PlaybackService::class.java).setAction(PREFIX + "resume")
+                .putExtra("book", event.bookId).putExtra("value", minutes)
+                .putExtra("chunk", event.chunkIndex).putExtra("offset", event.offsetMs))
         }
     }
 }
