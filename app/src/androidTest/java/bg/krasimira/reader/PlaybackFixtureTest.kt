@@ -21,14 +21,22 @@ class PlaybackFixtureTest {
         assumeTrue(id.matches(Regex("qa-[a-z0-9-]{1,48}")))
         val app = InstrumentationRegistry.getInstrumentation().targetContext.app
         val engine = args.getString("engine") ?: "bgmtts"
+        val lang = args.getString("lang") ?: "bg"
         val voice = when (engine) {
             "bgmtts" -> "woman"
             "system" -> app.speech.engine("system", emptyMap()).voices().first().id
+            "edge" -> args.getString("voice") ?: "en-US-AriaNeural"
             else -> error("Unsupported test engine")
         }
         val text = buildString {
             for (part in 1..400) {
-                if (part % 20 == 1) appendLine("Глава ${1 + part / 20}.")
+                if (part % 20 == 1) appendLine(if (lang == "en") "Chapter ${1 + part / 20}." else "Глава ${1 + part / 20}.")
+                if (lang == "en") {
+                    appendLine("Path number $part runs beside the river. Far above the treetops two birds are flying.")
+                    appendLine("Where do they go? Today we will follow them to the old bridge and listen to the leaves.")
+                    appendLine()
+                    continue
+                }
                 appendLine("Пътека номер $part минава край реката. Далеч над върховете на дърветата прелитат две птици.")
                 appendLine("Къде отлитат те? Днес ще ги последваме до стария мост и ще послушаме как шумят листата.")
                 appendLine()
