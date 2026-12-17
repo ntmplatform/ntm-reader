@@ -554,3 +554,11 @@ QA FINAL: Glas BG 30min screen-locked PASS (QA/20261216-155853-bg-test: 364/364 
 - Cleanup: stayon false, apps force-stopped, screen locked, phone.lock FREE.
 
 [2026-12-17 02:55 Europe/Sofia] SR8 version bump (orchestrator). Tests PASS -> bump per project scheme: BG versionCode 3->4, versionName 1.2->1.3 (commit 5c9317c on feature/sleep-timer-resume-20261216); Intl 1->2, 1.0->1.1 (commit 74d50ac). Next: SR9 ff-merge to main + push, build final debug-signed APKs from merged main (release-upload keystore NOT on this host -> debug cert only, stated honestly), place versioned APK in each project folder keeping old APKs.
+
+[2026-12-17 03:03 Europe/Sofia] SR9 MERGE + final APK DONE (orchestrator).
+- Merge: feature/sleep-timer-resume-20261216 ff-merged into main (linear convention, no prior merge commits). BG main abe343b..1975e1d; remote main = 1975e1df79d7d685b7c22df78e520e41f598cce3 (ls-remote verified). Push successful, no force.
+- Final APK built FROM merged main: worktree PLAYBACK_DIAGNOSTICS/bg detached at 1975e1d, gradlew -I ..\qa.gradle :app:assembleDebug (JDK21 Temurin, ANDROID_HOME=PLAYBACK_DIAGNOSTICS/sdk), BUILD SUCCESSFUL 44s.
+- APK: KRASIMIRA\NTM-Reader-BG-v1.3-code4-sleep-resume.apk (204956994 bytes). package bg.krasimira.reader versionCode 4 versionName 1.3. SHA-256 1398605BEC0623499061137D15869E6DC18A5F8A82F6C89D9B33C32BC60B3A8C.
+- Signing: Android Debug cert SHA-256 20888419dda576ea5763406761c3b4415bd9d13f08fa38068849a994320f5d59 (SAME as installed apps -> data-preserving update). Release-upload keystore NOT on this host -> release-upload signing NOT performed/NOT verified (stated honestly, no production keys generated).
+- Verified on phone (Xiaomi Redmi Note 10 Pro, Android 13, ce532683): adb install -r Success; dumpsys versionCode=4 versionName=1.3; app launches to MainActivity, no FATAL/AndroidRuntime. Old APKs preserved. PIN 130613 restored+verified, screen re-locked.
+- Foreign untracked APK-INSTALL-README.txt and app/buildQA/ left uncommitted (not task files).
